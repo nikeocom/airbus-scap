@@ -18,6 +18,10 @@ oracle/run/
 oracle/*32
 oracle/*32.so
 
+# Disassembly and symbol dumps derived from the proprietary library
+# (regenerate with objdump; see scripts/callgraph.py header)
+oracle/symbols/
+
 # Third-party Airbus material: proprietary performance data, the original
 # OCTOPUS binaries under reverse engineering, and vendor documentation.
 # Kept on disk, deliberately untracked (large and not ours to redistribute).

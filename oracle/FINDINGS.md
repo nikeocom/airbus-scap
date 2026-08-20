@@ -290,6 +290,44 @@ second limiting slot. The first argument is a block of physical constants
 `dwcata_`, which works in absolute weight — and keeps the smallest, with
 separate branches at indices 11, 39 and 41.
 
+The original variable names survive in the symbol table, which makes the
+routine readable: `molita_$LISCON`, `molita_$MARREL`, `molita_$ACTCON` and
+`molita_$CLOCON` — the constraint list, the relative margins, and the active
+and close constraints it produces.
+
+`LISCON` is built at run time by thirty-five immediate stores, so it is a
+fixed priority order rather than data. In full:
+
+```
+5 6 15 16 13 14 3 18 4 19 17 7 8 9 35 36 37 38 40 39 41 43 42
+11 12 23 25 22 24 31 32 33 34 30 29
+```
+
+`MARREL` is filled first: for each constraint the routine forms
+`|margin / bound|`, except at slot 11, where it multiplies by a constant
+instead of dividing, and at slots 39 and 41, which divide by a different
+constant than the rest. `molita_` then walks `LISCON` in order, and for each
+entry compares that constraint's relative margin against two thresholds: below
+the first it joins `ACTCON`, and between the two it joins `CLOCON`. Each list
+caps at ten entries.
+
+`ACTCON` does not start empty. If the second word of `colita_` is odd,
+`molita_` seeds `ACTCON[0]` from `colita_[0]` and begins filling at index one.
+That is how slot 45 reaches the head of the list on TEST_1, since 45 is not in
+`LISCON` at all — it comes from `ouprta_`'s own scan.
+
+`ouprta_` calls the wrapper `lim2ta_(A, N, out)` at four sites, one per code
+field, and copies the four returned entries into `resuta_` at word offsets 103
+through 106, striding four words per record. Reading `resuta_` back as
+integers at report time shows 45 and 15 sitting in those fields on TEST_1 —
+the internal slots, not the printed codes.
+
+So the translation happens last, inside `runscap_`, which is the only routine
+that addresses the report label block and which writes each line with its own
+`for_write_seq_fmt` call. That routine is 10241 instructions of unrolled
+Fortran output, and the individual write for the limitation code line has not
+been located yet.
+
 Running three cases and reading the reports next to what `molita_` returned
 on its last call gives the translation directly:
 
@@ -306,7 +344,9 @@ obstacle-clearance slots and the report has a single obstacle code.
 The translation is not a lookup. Searching the whole binary for an array of
 bytes, shorts or words carrying those four values at those four positions,
 both zero- and one-based, finds nothing, so the codes are computed in
-instructions rather than read from a table.
+instructions rather than read from a table. `LISCON` is not it either: it
+contains neither 45 nor 46, and neither the value at a slot's position nor a
+slot's position in the list reproduces the map.
 
 One correction to an earlier note here: `colita_` holding 45 is not evidence
 that the slot `dwcata_` chose reaches the report. `ouprta_` fills that block
@@ -361,8 +401,9 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- The instructions inside `molita_` that turn a slot into the printed code.
-  Four points of the map are known from the traces above, but not the rule.
+- The write inside `runscap_` that prints the limitation code, which is where
+  a slot becomes 19 or 12. Four points of the map are known from the traces
+  above, but not the rule.
 - Which of the repeated distance slots is which. Four of them share the TODA
   bound and two share ASDA, so telling the all-engine case from the
   engine-out one needs the values, not the bounds.

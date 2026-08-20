@@ -18,6 +18,7 @@
 #   ARGS    SCAP_TRACE_ARGS, how many argument slots to decode (default 6)
 #   ONLY    SCAP_TRACE_ONLY, comma-separated routines to log (default all)
 #   STACK   SCAP_TRACE_STACK, stack words to scan for the call chain (default 0)
+#   ARRAYS  SCAP_TRACE_ARRAYS, routine:arg:count[,...] to dump as REAL arrays
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -45,6 +46,7 @@ cp "$WORKDIR/SCAP.IN" "$OUTDIR/$NAME.IN"
   gcc -shared -fPIC -O1 -o /work/oracle/trace_gen32.so /work/oracle/trace_gen.c -ldl
   cd /work/oracle/run && rm -f SCAP.OUT errors.tra
   SCAP_TRACE_ARGS='${ARGS:-6}' SCAP_TRACE_STACK='${STACK:-0}' ${ONLY:+SCAP_TRACE_ONLY='$ONLY'} \
+  ${ARRAYS:+SCAP_TRACE_ARRAYS='$ARRAYS'} \
   SCAP_TRACE_FILE=/work/oracle/run/traces/$NAME.trace \
   LD_PRELOAD=/work/oracle/trace_gen32.so \
     /work/oracle/harness32 /work/SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so SCAP.IN >/dev/null 2>&1

@@ -80,7 +80,45 @@ static const unsigned char trace_returns[] = {
 struct trace_frame {
     void *address;
     int index;
+    void **args;
 };
+
+/* SCAP_TRACE_ARRAYS=routine:arg:count[,...] dumps an argument as an array of
+ * REALs. Fortran fills output arrays during the call, so the interesting view
+ * is the one taken on the way out; pair it with --returns for that routine. */
+#define ARRAY_MAX 8
+struct trace_array {
+    char name[32];
+    int arg;
+    int count;
+};
+static struct trace_array trace_arrays[ARRAY_MAX];
+static int trace_array_count;
+
+static void trace_parse_arrays(const char *spec)
+{
+    while (spec && *spec && trace_array_count < ARRAY_MAX) {
+        const char *colon = strchr(spec, ':');
+        if (!colon)
+            break;
+        struct trace_array *entry = &trace_arrays[trace_array_count];
+        size_t span = (size_t)(colon - spec);
+        if (span >= sizeof entry->name)
+            span = sizeof entry->name - 1;
+        memcpy(entry->name, spec, span);
+        entry->name[span] = '\0';
+        entry->arg = atoi(colon + 1);
+        const char *second = strchr(colon + 1, ':');
+        entry->count = second ? atoi(second + 1) : 16;
+        if (entry->count < 1)
+            entry->count = 1;
+        ++trace_array_count;
+        const char *comma = strchr(colon + 1, ',');
+        if (!comma)
+            break;
+        spec = comma + 1;
+    }
+}
 
 #define SHADOW_MAX 256
 static struct trace_frame trace_shadow[SHADOW_MAX];
@@ -112,6 +150,8 @@ static void trace_open(void)
     trace_only = getenv("SCAP_TRACE_ONLY");
     if (trace_only && !*trace_only)
         trace_only = NULL;
+
+    trace_parse_arrays(getenv("SCAP_TRACE_ARRAYS"));
 
     const char *stack = getenv("SCAP_TRACE_STACK");
     if (stack) {
@@ -190,6 +230,32 @@ static void trace_arg(const void *p)
     }
 }
 
+static void trace_dump_arrays(const char *when, int index, void **args)
+{
+    for (int a = 0; a < trace_array_count; ++a) {
+        const struct trace_array *entry = &trace_arrays[a];
+        if (strcmp(entry->name, trace_names[index]) != 0)
+            continue;
+        const float *base = (const float *)args[entry->arg];
+        if (!trace_plausible(base))
+            continue;
+        fprintf(trace_log, "  %s %s arg%d =", when, trace_names[index], entry->arg);
+        trace_probing = 1;
+        if (sigsetjmp(trace_jump, 0) == 0) {
+            for (int n = 0; n < entry->count; ++n) {
+                float value;
+                memcpy(&value, base + n, sizeof value);
+                fprintf(trace_log, " %.9g", (double)value);
+            }
+            trace_probing = 0;
+        } else {
+            trace_probing = 0;
+            fprintf(trace_log, " <unmapped>");
+        }
+        fputc('\n', trace_log);
+    }
+}
+
 static void trace_dump_watches(const char *when)
 {
     if (!WATCH_COUNT || !trace_bias)
@@ -258,6 +324,8 @@ void *scap_trace_enter(int index, void **args, void *caller)
         }
         fputc('\n', trace_log);
     }
+    if (trace_selected(trace_names[index]))
+        trace_dump_arrays("enter", index, args);
     if (trace_watch_on && strcmp(trace_watch_on, trace_names[index]) == 0)
         trace_dump_watches("enter");
     /* Redirect the return through the trampoline by rewriting the return
@@ -266,6 +334,7 @@ void *scap_trace_enter(int index, void **args, void *caller)
         void **slot = args - 1;
         trace_shadow[trace_shadow_depth].address = *slot;
         trace_shadow[trace_shadow_depth].index = index;
+        trace_shadow[trace_shadow_depth].args = args;
         ++trace_shadow_depth;
         *slot = (void *)scap_trace_trampoline;
     }
@@ -284,6 +353,7 @@ void *scap_trace_return(struct trace_result *result)
     struct trace_frame frame = trace_shadow[--trace_shadow_depth];
     fprintf(trace_log, "= %s -> st0=%.9g eax=%d\n",
             trace_names[frame.index], result->st0, result->eax);
+    trace_dump_arrays("leave", frame.index, frame.args);
     if (trace_watch_on && strcmp(trace_watch_on, trace_names[frame.index]) == 0)
         trace_dump_watches("leave");
     return frame.address;

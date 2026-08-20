@@ -704,35 +704,71 @@ TEST_CASE(replaysBirootFirstSegmentIteration)
     }
 }
 
+// Two calls into dwcata_ recorded from the TEST_1 feasibility loop: the 45
+// constraint margins and per-kilogram rates it was handed, and the step and
+// limitation code it produced. Both steps were confirmed independently by
+// watching setwai_, which shows the run moving 63500 -> 75090.12 and then
+// 77856.35 -> 78001.40.
+struct DwcataCall {
+    const char *name;
+    std::vector<double> margins;
+    std::vector<double> rates;
+    double stepKg;
+    int limitationCode;
+};
+
 TEST_CASE(selectsWeightStepTheWayDwcataDoes)
 {
-    // The first step of the traced TEST_1 feasibility loop: from 63500 kg the
-    // original moved by 11590.12 kg, and it reported constraint 45 as the one
-    // that bound. The trace fixes the ratio of that constraint's margin to its
-    // rate, not the two separately, so the rate here is arbitrary. Slot 1
-    // carries a margin of -0.26999 with a rate of zero, which dwcata_ skips
-    // outright rather than dividing by.
-    constexpr double kTracedStepKg = 11590.12;
-    std::vector<double> margins(45, 0.0);
-    std::vector<double> rates(45, 0.0);
-    margins[0] = -0.26999;
-    rates[44] = 0.27;
-    margins[44] = -kTracedStepKg * rates[44];
-    rates[20] = 1.0;
-    margins[20] = -30000.0;
+    const std::vector<DwcataCall> calls = {
+        {"first feasibility step",
+         {-0.269989967, 0.0, -2682.51294, -2407.15576, -26.2557907, -28.7795944, -7.63920975,
+          -8.46567154, 0.61967504, -1e+10, -0.0351371244, -0.0333528966, -1964.67004,
+          -2040.72009, -0.350035727, -0.413123369, -10.0734749, -2585.41455, -2419.81152,
+          -0.160000026, 0.0, -1e+10, -1e+10, -1e+10, -1475.77893, -16.8772354, -1e+10,
+          -103.641396, -1e+10, -1397.93677, -0.523593724, -0.523593724, -0.523593724, -1e+10,
+          -34.7379684, -9999932.0, -9999932.0, -10000066.0, -70.394104, -10000066.0,
+          -70.394104, -928.007996, -70.9919891, -1e+10, -123.460648},
+         {0.0, 0.0, 0.0435412601, 0.0378674306, 0.000583267189, 0.000601692183,
+          -0.000656433112, -0.000584259047, -1.91721319e-05, 0.0, 2.22945596e-06,
+          2.1960027e-06, 0.0583679192, 0.0574182123, 1.73938279e-05, 1.69211635e-05,
+          -0.000714759808, 0.0497753918, 0.0420397967, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0733679235,
+          -0.000656433112, 0.0, 7.21740726e-05, 0.0, 0.0135301212, 0.0, 0.0, 0.0, 0.0,
+          0.000449562067, 0.000656433112, 0.0, 0.0, -0.000584259047, -0.000656433112,
+          -0.000584259047, 0.000587348943, -0.000587348943, 0.0, 0.0106522366},
+         11590.1151, 45},
+        {"third feasibility step",
+         {-0.263610482, -0.00637948513, -1979.38745, -1716.9541, -17.9052353, -20.1166992,
+          -16.9651451, -16.7600899, -0.030451579, -1e+10, -0.00950902328, -0.00798363425,
+          -1005.98853, -1100.45508, -0.071008265, -0.141444027, -19.9585228, -1596.22363,
+          -1644.60986, -0.160000026, 0.0, -1e+10, -1e+10, -1e+10, -526.921997, -26.2031708,
+          -1e+10, -102.609879, -1e+10, -999.348022, -0.523593724, -0.523593724, -0.523593724,
+          -1e+10, -27.9359818, -9999923.0, -9999923.0, -10000075.0, -78.6885223, -10000075.0,
+          -78.6885223, -919.646362, -79.3536224, -1e+10, -0.945505142},
+         {0.0, 0.0, 0.0534948744, 0.0511993393, 0.000516166678, 0.000542106631, -0.00057121279,
+          -0.000421714794, -1.16652345e-05, 0.0, 1.48941763e-06, 1.48534775e-06, 0.0707165524,
+          0.0693786591, 2.01928615e-05, 1.91289182e-05, -0.000595893885, 0.112319335,
+          0.0750744641, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0629644766, -0.00057121279, 0.0,
+          0.000149497981, 0.0, 0.0675366223, 0.0, 0.0, 0.0, 0.0, 0.000435943599, 0.00057121279,
+          0.0, 0.0, -0.000421714794, -0.00057121279, -0.000421714794, 0.000426101673,
+          -0.000426101673, 0.0, 0.0065186834},
+         145.045415, 45},
+    };
 
-    const scap::WeightStep step =
-        scap::selectWeightStep(margins.data(), rates.data(),
-                               static_cast<int>(margins.size()));
-    QCOMPARE(step.limitationCode, 45);
-    QVERIFY(std::fabs(step.deltaKg - kTracedStepKg) < 0.01);
+    for (const DwcataCall &call : calls) {
+        const scap::WeightStep step =
+            scap::selectWeightStep(call.margins.data(), call.rates.data(),
+                                   static_cast<int>(call.margins.size()));
+        QCOMPARE(step.limitationCode, call.limitationCode);
+        QVERIFY(std::fabs(step.deltaKg - call.stepKg) < 0.001);
+    }
 
-    // A margin that already grows past every constraint leaves the sentinel in
-    // place, which is how the original says nothing binds.
-    std::vector<double> none(4, -1.0);
-    std::vector<double> flat(4, 0.0);
+    // Slot 20 in both calls carries the V1/VR floor, a margin of -0.16 against
+    // a rate of zero. Weight cannot move it, so dwcata_ skips it rather than
+    // dividing by zero, and with every rate flat nothing binds at all.
+    std::vector<double> flat(calls.front().rates.size(), 0.0);
     const scap::WeightStep idle =
-        scap::selectWeightStep(none.data(), flat.data(), 4);
+        scap::selectWeightStep(calls.front().margins.data(), flat.data(),
+                               static_cast<int>(flat.size()));
     QCOMPARE(idle.limitationCode, 0);
     QCOMPARE(idle.deltaKg, scap::NoSolutionSentinel);
 }

@@ -253,6 +253,26 @@ Traced from the TEST_1 feasibility loop, `dwcata_` returned 11590.12 and then
 written during the call, so it reads as the previous step on entry; that is
 how the trace exposes it at all.
 
+Dumping the two arrays at each call and re-running the rule over them
+reproduces all four steps of that loop to the digit: 11590.1151, 2766.2350,
+145.0454, -0.2909. Both arrays hold 45 entries with the rest zero.
+
+## What the constraint index means
+
+The margin array lines up with `calcta_`, one-based against `calcta_`'s
+zero-based index, so the number `dwcata_` writes out is a position in the
+constraint vector. Two entries settle it. `calcta_[0]` is -1.4 for the V2/VS
+ceiling of 1.400, and margin 1 reads -0.269990 at a V2/VS of 1.130, which is
+-(1.400 - 1.130). `calcta_[19]` is 0.84 for the V1/VR floor, and margin 20
+reads -0.160000 throughout, which is -(1.000 - 0.840) at a V1/VR of 1. So the
+array stores the negated margin, and the step it picks, `-A/B`, is the
+distance to where that margin closes.
+
+That also explains the limitation code TEST_1 prints. Code 19 lands on
+`calcta_[18]`, which holds TODA, and the run is indeed take-off distance
+limited. Margin 20 is a constraint weight cannot move — its rate is zero in
+every recorded call — which is why the strict test against zero matters.
+
 ## The stages above the solver
 
 The same `setwai_` attribution separates the run into stages. Trial weights
@@ -277,10 +297,10 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- What fills `casnta_`'s margin and rate arrays, constraint by constraint.
-  `dwcata_` consumes them but does not build them, and the index it returned
-  in the traced run, 45, says there are at least that many. Until the array
-  layout is known the limitation code cannot be mapped to a name.
+- The name behind each of the 45 constraint slots. Four are read off so far:
+  1 and 2 are the V2/VS ceiling and floor, 20 is the V1/VR floor and 19 is
+  TODA. Slots holding -1e10 are inactive for the case, and the three equal
+  -0.523594 entries at 31 to 33 look like one bound shared by three slots.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible

@@ -278,6 +278,27 @@ and nothing else is near. Earlier notes in this file guessed that code 19 came
 from the TODA slot; the traced arrays say otherwise, and the mapping from slot
 to printed code is unknown.
 
+## From slot to printed limitation code
+
+The slot index does survive: `colita_`, a two-word block, holds 45 through the
+whole reporting stage of TEST_1, which is exactly the slot `dwcata_` picked.
+So the internal code is the slot, and the 19 and 12 the report prints come
+from a translation.
+
+`colita_` is reached through a GOT entry rather than a displacement, which is
+why searching the disassembly for its address finds nothing; the slot is
+`ebx + 0x3550`. Only three routines load it: `ind7ta_` initialises it,
+`ouprta_` reads it fifteen times while writing the report, and `molita_`
+computes it.
+
+`molita_` is 402 instructions, called from `takopt_` and `lim2ta_`. It zeroes
+two ten-word blocks, then walks the constraint vector from 1 to 43 forming
+`|margin / bound|` for each — a relative rather than absolute closeness — and
+keeps the smallest, with separate branches for indices 11, 39 and 41. That
+ranking is what turns a set of margins into a first and a second limitation.
+Its argument list is not yet pinned down: the first argument holds constants
+like 9.8067 and 0.025, so it is a configuration block, not the margins.
+
 ## What the 45 constraint slots hold
 
 Reading each slot as a bound and a current value — negative `calcta_` entries
@@ -326,9 +347,8 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- How a constraint slot becomes the limitation code the report prints. The
-  slot index is not it, and neither is any code `dwcata_` returned during the
-  run: those were 45, 13, 30 and 15, while the report shows 19 and 12.
+- `molita_`'s argument list, which is what stands between the slot index in
+  `colita_` and the 19 and 12 the report prints.
 - Which of the repeated distance slots is which. Four of them share the TODA
   bound and two share ASDA, so telling the all-engine case from the
   engine-out one needs the values, not the bounds.

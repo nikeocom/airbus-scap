@@ -40,3 +40,7 @@ __pycache__/
 oracle/trace_gen.c
 oracle/trace_gen32.so
 oracle/ca-bundle.crt
+
+# Trace outputs (regenerate with oracle/trace_case.sh)
+oracle/run/traces/
+oracle/run/variants/

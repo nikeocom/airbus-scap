@@ -63,6 +63,13 @@ static const struct trace_watch trace_watches[] = {
 #define WATCH_COUNT (sizeof(trace_watches) / sizeof(trace_watches[0]))
 static const char *const trace_watch_on = @WATCHON@;
 
+/* Bounds of the library's code, used to pick return addresses out of the
+ * stack. Fortran frames here have no frame pointer, so the call chain can only
+ * be recovered by scanning for words that point into the text. */
+static const unsigned long trace_text_lo = @TEXTLO@UL;
+static const unsigned long trace_text_hi = @TEXTHI@UL;
+static int trace_stack_words;
+
 /* Routines whose result is worth seeing. Fortran subroutines write through
  * their arguments, but REAL FUNCTIONs return in st(0), which is only visible
  * on the way out, so those are given a return hook. */
@@ -105,6 +112,15 @@ static void trace_open(void)
     trace_only = getenv("SCAP_TRACE_ONLY");
     if (trace_only && !*trace_only)
         trace_only = NULL;
+
+    const char *stack = getenv("SCAP_TRACE_STACK");
+    if (stack) {
+        trace_stack_words = atoi(stack);
+        if (trace_stack_words < 0)
+            trace_stack_words = 0;
+        if (trace_stack_words > 512)
+            trace_stack_words = 512;
+    }
 
     struct sigaction action;
     memset(&action, 0, sizeof action);
@@ -233,6 +249,15 @@ void *scap_trace_enter(int index, void **args, void *caller)
             trace_arg(args[a]);
         fputc('\n', trace_log);
     }
+    if (trace_stack_words && trace_selected(trace_names[index])) {
+        fprintf(trace_log, "  stack");
+        for (int w = 0; w < trace_stack_words; ++w) {
+            unsigned long word = (unsigned long)args[w];
+            if (word > trace_text_lo + trace_bias && word < trace_text_hi + trace_bias)
+                fprintf(trace_log, " +%d:%#lx", w, word);
+        }
+        fputc('\n', trace_log);
+    }
     if (trace_watch_on && strcmp(trace_watch_on, trace_names[index]) == 0)
         trace_dump_watches("enter");
     /* Redirect the return through the trampoline by rewriting the return
@@ -333,6 +358,7 @@ def main() -> int:
 
     routines, addresses = load_symbols()
     available = set(routines)
+    text_addresses = [addresses[name] for name in routines]
     selected: list[str] = []
     for name in sorted(available):
         if name in args.exclude:
@@ -370,6 +396,8 @@ def main() -> int:
         .replace("@WATCHES@", "\n".join(watches))
         .replace("@WATCHON@", watch_on)
         .replace("@FIRSTLINK@", f"0x{addresses[selected[0]]:x}")
+        .replace("@TEXTLO@", f"0x{min(text_addresses):x}")
+        .replace("@TEXTHI@", f"0x{max(text_addresses):x}")
     ]
     for index, name in enumerate(selected):
         parts.append(STUB.replace("@NAME@", name).replace("@INDEX@", str(index)))

@@ -32,17 +32,19 @@ double solveRoot(const WeightRootProblem &problem)
     if (std::signbit(lowerResidual) == std::signbit(upperResidual))
         return std::numeric_limits<double>::quiet_NaN();
 
+    // biroot_ interpolates between whichever endpoints currently bracket the
+    // target and never falls back to bisection, so one side typically stays
+    // put and the bracket width does not shrink. Convergence is therefore
+    // judged on the step, not on the bracket.
     const double tolerance = std::max(problem.weightToleranceKg, 1.0e-6);
-    for (int iteration = 0; iteration < 100 && upper - lower > tolerance;
-         ++iteration) {
-        double candidate = (lower * upperResidual - upper * lowerResidual)
+    double previous = lower;
+    for (int iteration = 0; iteration < 100; ++iteration) {
+        const double candidate = (lower * upperResidual - upper * lowerResidual)
             / (upperResidual - lowerResidual);
-        const double margin = 0.05 * (upper - lower);
-        if (!std::isfinite(candidate)
-            || candidate <= lower + margin
-            || candidate >= upper - margin) {
-            candidate = 0.5 * (lower + upper);
-        }
+        if (!std::isfinite(candidate))
+            return std::numeric_limits<double>::quiet_NaN();
+        if (std::fabs(candidate - previous) <= tolerance)
+            return candidate;
 
         const double residual =
             problem.valueAtWeight(candidate) - problem.targetValue;
@@ -57,8 +59,9 @@ double solveRoot(const WeightRootProblem &problem)
             upper = candidate;
             upperResidual = residual;
         }
+        previous = candidate;
     }
-    return 0.5 * (lower + upper);
+    return previous;
 }
 
 } // namespace

@@ -14,13 +14,16 @@ struct WeightRootProblem {
     double lowerWeightKg = 37000.0;
     double upperWeightKg = 90000.0;
     double targetValue = 0.0;
-    double weightToleranceKg = 0.01;
+    // The original solver works to a whole kilogram (biroot_$PRECIX = 1).
+    double weightToleranceKg = 1.0;
 };
 
-// Root-solve a precalc group quantity versus a physical target by bisecting
-// (regula falsi with bisection fallback) on take-off weight. Returns NaN when
-// the callback is missing, the bracket is invalid, or the residual does not
-// change sign at the endpoints.
+// Solve quantity(weight) == targetValue the way the original OCTOPUS biroot_
+// routine does with METHOD = 2: plain false position between the two bracket
+// endpoints, no bisection safeguard, stopping once a step moves the weight by
+// no more than weightToleranceKg and returning that interpolated weight
+// without evaluating it. Returns NaN when the callback is missing, the bracket
+// is invalid, or the residual does not change sign at the endpoints.
 class WeightLimitSolver {
 public:
     double solve(const WeightRootProblem &problem) const;

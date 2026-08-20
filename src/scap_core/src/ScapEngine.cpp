@@ -133,15 +133,24 @@ double familyBankUpperWeightKg(const std::string &precalcFile)
         : 90000.0;
 }
 
+// Solve for the weight at which the governing quantity reaches targetValue.
+// A field length is the greater of its engine-out and its all-engines case
+// (CS-25.105), so those come in as a pair of group codes and the residual
+// follows whichever is larger at the trial weight.
 double solvePrecalcWeightLimit(const PrecalcBank &bank,
                                const ScapCase &scapCase,
-                               int groupCode,
+                               std::initializer_list<int> groupCodes,
                                double targetValue,
                                double lowerWeightKg,
                                double upperWeightKg,
                                const PrecalcQuery &query = PrecalcQuery())
 {
-    if (bank.groupByCode(groupCode) == nullptr)
+    std::vector<int> present;
+    for (const int code : groupCodes) {
+        if (bank.groupByCode(code) != nullptr)
+            present.push_back(code);
+    }
+    if (present.empty())
         return std::numeric_limits<double>::quiet_NaN();
 
     WeightRootProblem problem;
@@ -150,10 +159,16 @@ double solvePrecalcWeightLimit(const PrecalcBank &bank,
     problem.targetValue = targetValue;
     problem.weightToleranceKg = 0.01;
     problem.valueAtWeight = [&](double trialWeightKg) {
-        bool ok = false;
-        const double value = bank.evaluateGroup(
-            groupCode, buildPrecalcInputs(scapCase, trialWeightKg, query), &ok);
-        return ok ? value : std::numeric_limits<double>::quiet_NaN();
+        const auto inputs = buildPrecalcInputs(scapCase, trialWeightKg, query);
+        double governing = -std::numeric_limits<double>::infinity();
+        for (const int code : present) {
+            bool ok = false;
+            const double value = bank.evaluateGroup(code, inputs, &ok);
+            if (!ok)
+                return std::numeric_limits<double>::quiet_NaN();
+            governing = std::max(governing, value);
+        }
+        return governing;
     };
     return WeightLimitSolver().solve(problem);
 }
@@ -432,29 +447,35 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         constexpr double kGradientAbsoluteToleranceKg = 80.0;
         constexpr double kRequiredFirstSegmentGradient = 0.0;
         constexpr double kRequiredSecondSegmentGradient = 0.024;
-        // The field limit is the weight at which a required distance reaches the
-        // matching declared distance, and each group is capped by its own
-        // declared distance rather than by the bare runway length. The TEST_1
-        // exe1ne_ trace pins this down: at the golden field limit of 84828.9 kg
-        // group 12 returns 4105.7 m against a TODA of 4100 m, while groups 17
-        // and 11 still sit ~250 m and ~1000 m clear of their own limits.
+        // The field limit is the weight at which a required distance reaches its
+        // declared distance. Which bank group carries which distance was read off
+        // a traced TEST_1 run of the original library and checked against the
+        // golden CLIMIT block at the reported take-off weight:
+        //   14 -> 2190.206  engine-out take-off run        (CLIMIT 9)
+        //   13 -> 2172.883  all-engine take-off run
+        //   12 -> 2622.559  engine-out take-off distance   (CLIMIT 10)
+        //   11 -> 2300.980  all-engine take-off distance
+        //   17 -> 2961.191  engine-out accelerate-stop     (CLIMIT 11)
+        //   18 -> 2867.688  all-engine accelerate-stop
+        // Each reported distance is the larger of its pair, which is why the
+        // trio published in CLIMIT is exactly max(14,13), max(12,11), max(17,18).
         const double takeoffRunAvailable = runwayLength;
         const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
         const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
         const struct {
-            int groupCode;
+            std::initializer_list<int> groupCodes;
             double available;
         } fieldConstraints[] = {
-            {12, takeoffDistanceAvailable},
-            {17, accelerateStopAvailable},
-            {11, takeoffRunAvailable},
+            {{12, 11}, takeoffDistanceAvailable},
+            {{17, 18}, accelerateStopAvailable},
+            {{14, 13}, takeoffRunAvailable},
         };
         double neuralFieldWeight = std::numeric_limits<double>::quiet_NaN();
         for (const auto &constraint : fieldConstraints) {
             if (constraint.available <= 0.0)
                 continue;
             const double solved = solvePrecalcWeightLimit(
-                *precalcBank, scapCase, constraint.groupCode, constraint.available,
+                *precalcBank, scapCase, constraint.groupCodes, constraint.available,
                 37000.0, bankUpperWeightKg, precalcQuery);
             if (!isFiniteWeight(solved))
                 continue;
@@ -469,14 +490,14 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         }
 
         const double neuralFsgWeight = solvePrecalcWeightLimit(
-            *precalcBank, scapCase, 21, kRequiredFirstSegmentGradient, 37000.0,
+            *precalcBank, scapCase, {21}, kRequiredFirstSegmentGradient, 37000.0,
             bankUpperWeightKg, precalcQuery);
         fsgWeight = preferNeuralWeight(
             neuralFsgWeight, heuristicFsgWeight, kGradientRelativeTolerance,
             kGradientAbsoluteToleranceKg);
 
         const double neuralSsgWeight = solvePrecalcWeightLimit(
-            *precalcBank, scapCase, 22, kRequiredSecondSegmentGradient, 37000.0,
+            *precalcBank, scapCase, {22}, kRequiredSecondSegmentGradient, 37000.0,
             bankUpperWeightKg, precalcQuery);
         ssgWeight = preferNeuralWeight(
             neuralSsgWeight, heuristicSsgWeight, kGradientRelativeTolerance,

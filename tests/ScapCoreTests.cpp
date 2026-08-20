@@ -630,6 +630,55 @@ TEST_CASE(solvesWeightLimitRootsByBisection)
     QVERIFY(std::isnan(solver.solve(problem)));
 }
 
+TEST_CASE(replaysBirootFieldLengthIteration)
+{
+    // Recorded from the original library: the TEST_1 field-length solve, with
+    // biroot_ driving wflita_ over the bracket [XLOW, XUP] towards Y0 = 1798.
+    // Every trial weight below is an abscissa the original actually evaluated,
+    // so replaying the residual through them reproduces its exact iteration.
+    static const double weights[] = {78755.3672, 82967.3359, 84351.6953,
+                                     84752.9375, 84822.8516, 84828.5078,
+                                     86163.8281};
+    static const double distances[] = {752.306274, 1191.74951, 1572.31506,
+                                       1756.62195, 1794.64014, 1797.77661,
+                                       2591.5835};
+    constexpr std::size_t sampleCount = sizeof(weights) / sizeof(weights[0]);
+
+    std::vector<double> visited;
+    scap::WeightLimitSolver solver;
+    scap::WeightRootProblem problem;
+    problem.lowerWeightKg = weights[0];
+    problem.upperWeightKg = weights[sampleCount - 1];
+    problem.targetValue = 1798.0;
+    problem.weightToleranceKg = 1.0;
+    problem.valueAtWeight = [&visited](double weight) {
+        visited.push_back(weight);
+        for (std::size_t i = 1; i < sampleCount; ++i) {
+            if (weight <= weights[i]) {
+                const double span = weights[i] - weights[i - 1];
+                const double share = (weight - weights[i - 1]) / span;
+                return distances[i - 1]
+                    + share * (distances[i] - distances[i - 1]);
+            }
+        }
+        return distances[sampleCount - 1];
+    };
+
+    const double solved = solver.solve(problem);
+
+    // Two bracket probes, then exactly the five interior trials the original
+    // made: false position without a bisection safeguard.
+    QCOMPARE(visited.size(), std::size_t{7});
+    const double expectedTrials[] = {82967.3359, 84351.6953, 84752.9375,
+                                     84822.8516, 84828.5078};
+    for (std::size_t i = 0; i < 5; ++i)
+        QVERIFY(std::fabs(visited.at(i + 2) - expectedTrials[i]) < 0.05);
+
+    // The original stops on the step, not on the bracket, and returns the
+    // interpolated weight it never evaluated.
+    QVERIFY(std::fabs(solved - 84828.883) < 0.05);
+}
+
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)
 {
     scap::BrakeEnergySolver solver;

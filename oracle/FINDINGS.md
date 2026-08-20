@@ -268,10 +268,39 @@ reads -0.160000 throughout, which is -(1.000 - 0.840) at a V1/VR of 1. So the
 array stores the negated margin, and the step it picks, `-A/B`, is the
 distance to where that margin closes.
 
-That also explains the limitation code TEST_1 prints. Code 19 lands on
-`calcta_[18]`, which holds TODA, and the run is indeed take-off distance
-limited. Margin 20 is a constraint weight cannot move — its rate is zero in
-every recorded call — which is why the strict test against zero matters.
+Margin 20 is a constraint weight cannot move — its rate is zero in every
+recorded call — which is why the strict test against zero matters.
+
+What the index is *not* is the limitation code the report prints. TEST_1
+prints 19 and 12, while the slot that actually closes is 45: at the last trial
+of the feasibility loop its margin is -0.0019 against a rate of 0.0065 per kg,
+and nothing else is near. Earlier notes in this file guessed that code 19 came
+from the TODA slot; the traced arrays say otherwise, and the mapping from slot
+to printed code is unknown.
+
+## What the 45 constraint slots hold
+
+Reading each slot as a bound and a current value — negative `calcta_` entries
+are ceilings stored negated, positive ones are floors — makes most of the
+vector legible. Values below are TEST_1 at about 78000 kg.
+
+| slot | bound | current | what it looks like |
+| --- | --- | --- | --- |
+| 1, 2 | 1.400 / 1.130 | 1.136 | V2/VS ceiling and floor |
+| 3, 18 | 4099.9 | 2128 / 2520 | accelerate-stop against ASDA |
+| 4, 13, 14, 19 | 3699.9 | 1990 … 2704 | take-off distances and runs against TODA/TORA |
+| 5, 6 | 100.574 | 82.7 / 80.5 | tyre speed, in m/s — the limit is 195.52 kt |
+| 7, 8, 17, 26 | 55.2 … 61.9 | 75 … 79 | speed floors in m/s, VMCG/VMCA family |
+| 15, 16, 20, 21 | 0.99995 / 0.84 / 1 | 0.86 … 1.0 | V1/VR ratios |
+| 25 | 457.3 | 975 | a distance against 1500 ft |
+| 30 | 1798 | 808 | the quantity the FSG solve drives, target `AFMLIM(2)` |
+| 31, 32, 33 | 0.523594 | 0 | 30 degrees, three bank-angle slots |
+| 45 | 10.718 | 10.716 | obstacle clearance in metres, the binding one |
+
+Slots holding -1e10 are inactive for the case; 36 to 43 carry placeholder
+bounds of 1e7 and 0.01 and never bind. Slot 45 closing at the converged weight
+is consistent with the report, which gives `WEIGHT LIMITED OBS` and
+`MAXIMUM TAKE-OFF WEIGHT` the same value.
 
 ## The stages above the solver
 
@@ -297,10 +326,12 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- The name behind each of the 45 constraint slots. Four are read off so far:
-  1 and 2 are the V2/VS ceiling and floor, 20 is the V1/VR floor and 19 is
-  TODA. Slots holding -1e10 are inactive for the case, and the three equal
-  -0.523594 entries at 31 to 33 look like one bound shared by three slots.
+- How a constraint slot becomes the limitation code the report prints. The
+  slot index is not it, and neither is any code `dwcata_` returned during the
+  run: those were 45, 13, 30 and 15, while the report shows 19 and 12.
+- Which of the repeated distance slots is which. Four of them share the TODA
+  bound and two share ASDA, so telling the all-engine case from the
+  engine-out one needs the values, not the bounds.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible

@@ -1,0 +1,96 @@
+
+SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so:	file format elf32-i386
+
+Disassembly of section .text:
+
+001efef2 <ftd1mo_>:
+  1efef2: 57                           	push	edi
+  1efef3: 56                           	push	esi
+  1efef4: 55                           	push	ebp
+  1efef5: 83 ec 14                     	sub	esp, 0x14
+  1efef8: 8b 54 24 24                  	mov	edx, dword ptr [esp + 0x24]
+  1efefc: 89 5c 24 0c                  	mov	dword ptr [esp + 0xc], ebx
+  1eff00: e8 00 00 00 00               	call	0x1eff05 <ftd1mo_+0x13>
+  1eff05: 5b                           	pop	ebx
+  1eff06: 81 c3 1b c2 4e 00            	add	ebx, 0x4ec21b
+  1eff0c: 8d 8b f4 fb fe ff            	lea	ecx, [ebx - 0x1040c]
+  1eff12: 89 4c 24 10                  	mov	dword ptr [esp + 0x10], ecx
+  1eff16: 8d 83 9c 2e 00 00            	lea	eax, [ebx + 0x2e9c]
+  1eff1c: 8d 8b 2c 35 00 00            	lea	ecx, [ebx + 0x352c]
+  1eff22: 8d b3 f8 fb fe ff            	lea	esi, [ebx - 0x10408]
+  1eff28: 8b 00                        	mov	eax, dword ptr [eax]
+  1eff2a: 8b 39                        	mov	edi, dword ptr [ecx]
+  1eff2c: 8d ab fc fb fe ff            	lea	ebp, [ebx - 0x10404]
+  1eff32: 8d 0c 24                     	lea	ecx, [esp]
+  1eff35: 51                           	push	ecx
+  1eff36: 83 c0 04                     	add	eax, 0x4
+  1eff39: 83 c7 20                     	add	edi, 0x20
+  1eff3c: 55                           	push	ebp
+  1eff3d: 56                           	push	esi
+  1eff3e: 57                           	push	edi
+  1eff3f: 52                           	push	edx
+  1eff40: 50                           	push	eax
+  1eff41: 8b 44 24 28                  	mov	eax, dword ptr [esp + 0x28]
+  1eff45: 50                           	push	eax
+  1eff46: e8 8d d7 e5 ff               	call	0x4d6d8 <.plt+0x9210> ; perfne_
+  1eff4b: 83 c4 1c                     	add	esp, 0x1c
+  1eff4e: 8d 83 8c 32 00 00            	lea	eax, [ebx + 0x328c]
+  1eff54: 8b 10                        	mov	edx, dword ptr [eax]
+  1eff56: 8b 4a 08                     	mov	ecx, dword ptr [edx + 0x8]
+  1eff59: f6 c1 01                     	test	cl, 0x1
+  1eff5c: 75 58                        	jne	0x1effb6 <ftd1mo_+0xc4>
+  1eff5e: 8d 8b e8 fb fe ff            	lea	ecx, [ebx - 0x10418]
+  1eff64: 8d 54 24 08                  	lea	edx, [esp + 0x8]
+  1eff68: 8d 44 24 04                  	lea	eax, [esp + 0x4]
+  1eff6c: 50                           	push	eax
+  1eff6d: 52                           	push	edx
+  1eff6e: 51                           	push	ecx
+  1eff6f: e8 e4 b7 e5 ff               	call	0x4b758 <.plt+0x7290> ; gecane_
+  1eff74: 83 c4 0c                     	add	esp, 0xc
+  1eff77: 8b 44 24 08                  	mov	eax, dword ptr [esp + 0x8]
+  1eff7b: a8 01                        	test	al, 0x1
+  1eff7d: 74 13                        	je	0x1eff92 <ftd1mo_+0xa0>
+  1eff7f: 8d 93 e4 fb fe ff            	lea	edx, [ebx - 0x1041c]
+  1eff85: 8d 04 24                     	lea	eax, [esp]
+  1eff88: 50                           	push	eax
+  1eff89: 52                           	push	edx
+  1eff8a: e8 d9 a7 e5 ff               	call	0x4a768 <.plt+0x62a0> ; gecdpe_
+  1eff8f: 83 c4 08                     	add	esp, 0x8
+  1eff92: d9 04 24                     	fld	dword ptr [esp]
+  1eff95: 8d 93 5c 32 00 00            	lea	edx, [ebx + 0x325c]
+  1eff9b: 8d 83 14 31 00 00            	lea	eax, [ebx + 0x3114]
+  1effa1: 8b 0a                        	mov	ecx, dword ptr [edx]
+  1effa3: d8 41 04                     	fadd	dword ptr [ecx + 0x4]
+  1effa6: 8b 28                        	mov	ebp, dword ptr [eax]
+  1effa8: d8 65 00                     	fsub	dword ptr [ebp]
+  1effab: 8b 5c 24 0c                  	mov	ebx, dword ptr [esp + 0xc]
+  1effaf: 83 c4 14                     	add	esp, 0x14
+  1effb2: 5d                           	pop	ebp
+  1effb3: 5e                           	pop	esi
+  1effb4: 5f                           	pop	edi
+  1effb5: c3                           	ret
+  1effb6: 8d 8b f0 fb fe ff            	lea	ecx, [ebx - 0x10410]
+  1effbc: 8d 54 24 08                  	lea	edx, [esp + 0x8]
+  1effc0: 8d 44 24 04                  	lea	eax, [esp + 0x4]
+  1effc4: 50                           	push	eax
+  1effc5: 52                           	push	edx
+  1effc6: 51                           	push	ecx
+  1effc7: e8 8c b7 e5 ff               	call	0x4b758 <.plt+0x7290> ; gecane_
+  1effcc: 83 c4 0c                     	add	esp, 0xc
+  1effcf: 8b 44 24 08                  	mov	eax, dword ptr [esp + 0x8]
+  1effd3: a8 01                        	test	al, 0x1
+  1effd5: 74 87                        	je	0x1eff5e <ftd1mo_+0x6c>
+  1effd7: 8d 83 8c 32 00 00            	lea	eax, [ebx + 0x328c]
+  1effdd: 8d bb ec fb fe ff            	lea	edi, [ebx - 0x10414]
+  1effe3: 8d 34 24                     	lea	esi, [esp]
+  1effe6: 8d 14 24                     	lea	edx, [esp]
+  1effe9: 8b 28                        	mov	ebp, dword ptr [eax]
+  1effeb: 8d 4d 04                     	lea	ecx, [ebp + 0x4]
+  1effee: 52                           	push	edx
+  1effef: 51                           	push	ecx
+  1efff0: 55                           	push	ebp
+  1efff1: 56                           	push	esi
+  1efff2: 57                           	push	edi
+  1efff3: e8 00 a1 e5 ff               	call	0x4a0f8 <.plt+0x5c30> ; getcpe_
+  1efff8: 83 c4 14                     	add	esp, 0x14
+  1efffb: e9 5e ff ff ff               	jmp	0x1eff5e <ftd1mo_+0x6c>

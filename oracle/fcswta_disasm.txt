@@ -1,0 +1,37 @@
+
+SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so:	file format elf32-i386
+
+Disassembly of section .text:
+
+002f5e92 <fcswta_>:
+  2f5e92: 56                           	pushl	%esi
+  2f5e93: 83 ec 08                     	subl	$0x8, %esp
+  2f5e96: 8b 74 24 10                  	movl	0x10(%esp), %esi
+  2f5e9a: 89 5c 24 04                  	movl	%ebx, 0x4(%esp)
+  2f5e9e: e8 00 00 00 00               	calll	0x2f5ea3 <fcswta_+0x11>
+  2f5ea3: 5b                           	popl	%ebx
+  2f5ea4: 81 c3 7d 62 3e 00            	addl	$0x3e627d, %ebx         # imm = 0x3E627D
+  2f5eaa: 8d 83 78 33 00 00            	leal	0x3378(%ebx), %eax
+  2f5eb0: 8b 10                        	movl	(%eax), %edx
+  2f5eb2: 83 c2 18                     	addl	$0x18, %edx
+  2f5eb5: 52                           	pushl	%edx
+  2f5eb6: e8 0d 02 d5 ff               	calll	0x460c8 <.plt+0x1c00>
+  2f5ebb: 8d 83 e0 e6 ff ff            	leal	-0x1920(%ebx), %eax
+  2f5ec1: 50                           	pushl	%eax
+  2f5ec2: e8 91 85 d5 ff               	calll	0x4e458 <.plt+0x9f90>
+  2f5ec7: 8d 83 dc e6 ff ff            	leal	-0x1924(%ebx), %eax
+  2f5ecd: 50                           	pushl	%eax
+  2f5ece: e8 e5 24 d5 ff               	calll	0x483b8 <.plt+0x3ef0>
+  2f5ed3: 56                           	pushl	%esi
+  2f5ed4: e8 0f 4e d5 ff               	calll	0x4ace8 <.plt+0x6820>
+  2f5ed9: 83 c4 10                     	addl	$0x10, %esp
+  2f5edc: e8 e7 53 d5 ff               	calll	0x4b2c8 <.plt+0x6e00>
+  2f5ee1: 8d 04 24                     	leal	(%esp), %eax
+  2f5ee4: 50                           	pushl	%eax
+  2f5ee5: e8 ee 87 d5 ff               	calll	0x4e6d8 <.plt+0xa210>
+  2f5eea: d9 44 24 04                  	flds	0x4(%esp)
+  2f5eee: 8b 5c 24 08                  	movl	0x8(%esp), %ebx
+  2f5ef2: 83 c4 0c                     	addl	$0xc, %esp
+  2f5ef5: 5e                           	popl	%esi
+  2f5ef6: c3                           	retl
+  2f5ef7: 90                           	nop

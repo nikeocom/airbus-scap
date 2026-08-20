@@ -1,0 +1,1165 @@
+
+SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so:	file format elf32-i386
+
+Disassembly of section .text:
+
+002fe15a <cbelta_>:
+  2fe15a: 57                           	pushl	%edi
+  2fe15b: 56                           	pushl	%esi
+  2fe15c: 55                           	pushl	%ebp
+  2fe15d: 83 ec 40                     	subl	$0x40, %esp
+  2fe160: 8b 74 24 50                  	movl	0x50(%esp), %esi
+  2fe164: 8b 6c 24 54                  	movl	0x54(%esp), %ebp
+  2fe168: 89 5c 24 38                  	movl	%ebx, 0x38(%esp)
+  2fe16c: e8 00 00 00 00               	calll	0x2fe171 <cbelta_+0x17>
+  2fe171: 5b                           	popl	%ebx
+  2fe172: 81 c3 af df 3d 00            	addl	$0x3ddfaf, %ebx         # imm = 0x3DDFAF
+  2fe178: e8 5b 02 d5 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fe17d: 8d bb 44 31 00 00            	leal	0x3144(%ebx), %edi
+  2fe183: 8b 07                        	movl	(%edi), %eax
+  2fe185: d9 00                        	flds	(%eax)
+  2fe187: d9 1c 24                     	fstps	(%esp)
+  2fe18a: 8b 17                        	movl	(%edi), %edx
+  2fe18c: d9 42 04                     	flds	0x4(%edx)
+  2fe18f: d9 5c 24 04                  	fstps	0x4(%esp)
+  2fe193: 8d 54 24 14                  	leal	0x14(%esp), %edx
+  2fe197: 8b 0f                        	movl	(%edi), %ecx
+  2fe199: d9 41 08                     	flds	0x8(%ecx)
+  2fe19c: d9 5c 24 08                  	fstps	0x8(%esp)
+  2fe1a0: 8d 8b 2c ed ff ff            	leal	-0x12d4(%ebx), %ecx
+  2fe1a6: 8b 07                        	movl	(%edi), %eax
+  2fe1a8: d9 40 54                     	flds	0x54(%eax)
+  2fe1ab: d9 5c 24 0c                  	fstps	0xc(%esp)
+  2fe1af: 8d 44 24 10                  	leal	0x10(%esp), %eax
+  2fe1b3: 50                           	pushl	%eax
+  2fe1b4: 52                           	pushl	%edx
+  2fe1b5: 51                           	pushl	%ecx
+  2fe1b6: e8 ed f2 d4 ff               	calll	0x4d4a8 <.plt+0x8fe0>
+  2fe1bb: 8d 83 28 ed ff ff            	leal	-0x12d8(%ebx), %eax
+  2fe1c1: 50                           	pushl	%eax
+  2fe1c2: e8 11 c4 d4 ff               	calll	0x4a5d8 <.plt+0x6110>
+  2fe1c7: 8d 8b 20 ed ff ff            	leal	-0x12e0(%ebx), %ecx
+  2fe1cd: 8d 93 24 ed ff ff            	leal	-0x12dc(%ebx), %edx
+  2fe1d3: 8d 44 24 14                  	leal	0x14(%esp), %eax
+  2fe1d7: 50                           	pushl	%eax
+  2fe1d8: 52                           	pushl	%edx
+  2fe1d9: 51                           	pushl	%ecx
+  2fe1da: e8 d9 8a d4 ff               	calll	0x46cb8 <.plt+0x27f0>
+  2fe1df: 83 c4 1c                     	addl	$0x1c, %esp
+  2fe1e2: 8b 45 00                     	movl	(%ebp), %eax
+  2fe1e5: 83 f8 02                     	cmpl	$0x2, %eax
+  2fe1e8: 0f 84 d4 0e 00 00            	je	0x2ff0c2 <cbelta_+0xf68>
+  2fe1ee: 83 f8 01                     	cmpl	$0x1, %eax
+  2fe1f1: 75 15                        	jne	0x2fe208 <cbelta_+0xae>
+  2fe1f3: 8d 83 b4 33 00 00            	leal	0x33b4(%ebx), %eax
+  2fe1f9: 8d 93 08 34 00 00            	leal	0x3408(%ebx), %edx
+  2fe1ff: 8b 08                        	movl	(%eax), %ecx
+  2fe201: 8b 02                        	movl	(%edx), %eax
+  2fe203: 8b 39                        	movl	(%ecx), %edi
+  2fe205: 89 78 04                     	movl	%edi, 0x4(%eax)
+  2fe208: 8d 44 24 10                  	leal	0x10(%esp), %eax
+  2fe20c: 50                           	pushl	%eax
+  2fe20d: e8 f6 03 d5 ff               	calll	0x4e608 <.plt+0xa140>
+  2fe212: d9 5c 24 40                  	fstps	0x40(%esp)
+  2fe216: 8d 54 24 20                  	leal	0x20(%esp), %edx
+  2fe21a: 8d 44 24 1c                  	leal	0x1c(%esp), %eax
+  2fe21e: 50                           	pushl	%eax
+  2fe21f: 52                           	pushl	%edx
+  2fe220: e8 93 b0 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fe225: 83 c4 0c                     	addl	$0xc, %esp
+  2fe228: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fe22c: 85 c0                        	testl	%eax, %eax
+  2fe22e: 0f 84 c6 04 00 00            	je	0x2fe6fa <cbelta_+0x5a0>
+  2fe234: e8 9f 01 d5 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fe239: 8d 83 08 ed ff ff            	leal	-0x12f8(%ebx), %eax
+  2fe23f: 50                           	pushl	%eax
+  2fe240: e8 a3 cf d4 ff               	calll	0x4b1e8 <.plt+0x6d20>
+  2fe245: 8d 83 04 ed ff ff            	leal	-0x12fc(%ebx), %eax
+  2fe24b: 50                           	pushl	%eax
+  2fe24c: e8 f7 77 d4 ff               	calll	0x45a48 <.plt+0x1580>
+  2fe251: 83 c4 08                     	addl	$0x8, %esp
+  2fe254: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fe25a: 8d 8b 54 ec ff ff            	leal	-0x13ac(%ebx), %ecx
+  2fe260: 8b 12                        	movl	(%edx), %edx
+  2fe262: d9 82 a4 01 00 00            	flds	0x1a4(%edx)
+  2fe268: d8 19                        	fcomps	(%ecx)
+  2fe26a: df e0                        	fnstsw	%ax
+  2fe26c: 9e                           	sahf
+  2fe26d: 76 0d                        	jbe	0x2fe27c <cbelta_+0x122>
+  2fe26f: d9 06                        	flds	(%esi)
+  2fe271: d9 9a 84 01 00 00            	fstps	0x184(%edx)
+  2fe277: e9 82 00 00 00               	jmp	0x2fe2fe <cbelta_+0x1a4>
+  2fe27c: 8d 83 00 ed ff ff            	leal	-0x1300(%ebx), %eax
+  2fe282: 50                           	pushl	%eax
+  2fe283: e8 50 c3 d4 ff               	calll	0x4a5d8 <.plt+0x6110>
+  2fe288: 8d 8b f8 ec ff ff            	leal	-0x1308(%ebx), %ecx
+  2fe28e: 8d 93 fc ec ff ff            	leal	-0x1304(%ebx), %edx
+  2fe294: 8d 44 24 08                  	leal	0x8(%esp), %eax
+  2fe298: 50                           	pushl	%eax
+  2fe299: 52                           	pushl	%edx
+  2fe29a: 51                           	pushl	%ecx
+  2fe29b: e8 18 8a d4 ff               	calll	0x46cb8 <.plt+0x27f0>
+  2fe2a0: d9 44 24 20                  	flds	0x20(%esp)
+  2fe2a4: d8 64 24 24                  	fsubs	0x24(%esp)
+  2fe2a8: 8d 83 50 ec ff ff            	leal	-0x13b0(%ebx), %eax
+  2fe2ae: d8 08                        	fmuls	(%eax)
+  2fe2b0: d9 5c 24 30                  	fstps	0x30(%esp)
+  2fe2b4: 8d 4c 24 30                  	leal	0x30(%esp), %ecx
+  2fe2b8: 8d 93 f4 ec ff ff            	leal	-0x130c(%ebx), %edx
+  2fe2be: 52                           	pushl	%edx
+  2fe2bf: 51                           	pushl	%ecx
+  2fe2c0: e8 93 94 d4 ff               	calll	0x47758 <.plt+0x3290>
+  2fe2c5: 8d 83 58 ec ff ff            	leal	-0x13a8(%ebx), %eax
+  2fe2cb: 8d 54 24 3c                  	leal	0x3c(%esp), %edx
+  2fe2cf: d9 00                        	flds	(%eax)
+  2fe2d1: d9 5c 24 3c                  	fstps	0x3c(%esp)
+  2fe2d5: 52                           	pushl	%edx
+  2fe2d6: e8 ad cf d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fe2db: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fe2df: 50                           	pushl	%eax
+  2fe2e0: 56                           	pushl	%esi
+  2fe2e1: e8 22 c1 d4 ff               	calll	0x4a408 <.plt+0x5f40>
+  2fe2e6: 83 c4 24                     	addl	$0x24, %esp
+  2fe2e9: 8b 45 00                     	movl	(%ebp), %eax
+  2fe2ec: 83 f8 02                     	cmpl	$0x2, %eax
+  2fe2ef: 0f 84 3b 0c 00 00            	je	0x2fef30 <cbelta_+0xdd6>
+  2fe2f5: 83 f8 01                     	cmpl	$0x1, %eax
+  2fe2f8: 0f 84 88 0b 00 00            	je	0x2fee86 <cbelta_+0xd2c>
+  2fe2fe: d9 44 24 04                  	flds	0x4(%esp)
+  2fe302: d8 24 24                     	fsubs	(%esp)
+  2fe305: 8d 93 44 ec ff ff            	leal	-0x13bc(%ebx), %edx
+  2fe30b: d8 1a                        	fcomps	(%edx)
+  2fe30d: df e0                        	fnstsw	%ax
+  2fe30f: 9e                           	sahf
+  2fe310: 73 19                        	jae	0x2fe32b <cbelta_+0x1d1>
+  2fe312: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe318: 8b 10                        	movl	(%eax), %edx
+  2fe31a: d9 82 84 01 00 00            	flds	0x184(%edx)
+  2fe320: d9 9a 80 01 00 00            	fstps	0x180(%edx)
+  2fe326: e9 d5 00 00 00               	jmp	0x2fe400 <cbelta_+0x2a6>
+  2fe32b: d9 44 24 10                  	flds	0x10(%esp)
+  2fe32f: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fe335: 8d 8b 58 ec ff ff            	leal	-0x13a8(%ebx), %ecx
+  2fe33b: 8b 12                        	movl	(%edx), %edx
+  2fe33d: d9 82 84 01 00 00            	flds	0x184(%edx)
+  2fe343: d8 e1                        	fsub	%st(1), %st
+  2fe345: d9 e1                        	fabs
+  2fe347: d8 19                        	fcomps	(%ecx)
+  2fe349: df e0                        	fnstsw	%ax
+  2fe34b: 9e                           	sahf
+  2fe34c: 77 0b                        	ja	0x2fe359 <cbelta_+0x1ff>
+  2fe34e: d9 9a 80 01 00 00            	fstps	0x180(%edx)
+  2fe354: e9 a7 00 00 00               	jmp	0x2fe400 <cbelta_+0x2a6>
+  2fe359: dd d8                        	fstp	%st(0)
+  2fe35b: 8d 83 e0 ec ff ff            	leal	-0x1320(%ebx), %eax
+  2fe361: 50                           	pushl	%eax
+  2fe362: e8 71 c2 d4 ff               	calll	0x4a5d8 <.plt+0x6110>
+  2fe367: 8d 8b d8 ec ff ff            	leal	-0x1328(%ebx), %ecx
+  2fe36d: 8d 93 dc ec ff ff            	leal	-0x1324(%ebx), %edx
+  2fe373: 8d 44 24 04                  	leal	0x4(%esp), %eax
+  2fe377: 50                           	pushl	%eax
+  2fe378: 52                           	pushl	%edx
+  2fe379: 51                           	pushl	%ecx
+  2fe37a: e8 39 89 d4 ff               	calll	0x46cb8 <.plt+0x27f0>
+  2fe37f: d9 44 24 20                  	flds	0x20(%esp)
+  2fe383: d8 64 24 24                  	fsubs	0x24(%esp)
+  2fe387: 8d 83 50 ec ff ff            	leal	-0x13b0(%ebx), %eax
+  2fe38d: d8 08                        	fmuls	(%eax)
+  2fe38f: d9 5c 24 3c                  	fstps	0x3c(%esp)
+  2fe393: 8d 4c 24 3c                  	leal	0x3c(%esp), %ecx
+  2fe397: 8d 93 d4 ec ff ff            	leal	-0x132c(%ebx), %edx
+  2fe39d: 52                           	pushl	%edx
+  2fe39e: 51                           	pushl	%ecx
+  2fe39f: e8 b4 93 d4 ff               	calll	0x47758 <.plt+0x3290>
+  2fe3a4: 8d 83 58 ec ff ff            	leal	-0x13a8(%ebx), %eax
+  2fe3aa: 8d 8b 4c ec ff ff            	leal	-0x13b4(%ebx), %ecx
+  2fe3b0: 8d 93 08 34 00 00            	leal	0x3408(%ebx), %edx
+  2fe3b6: 8d 7c 24 3c                  	leal	0x3c(%esp), %edi
+  2fe3ba: d9 00                        	flds	(%eax)
+  2fe3bc: d9 01                        	flds	(%ecx)
+  2fe3be: d9 c9                        	fxch	%st(1)
+  2fe3c0: d9 5c 24 3c                  	fstps	0x3c(%esp)
+  2fe3c4: 57                           	pushl	%edi
+  2fe3c5: 8b 32                        	movl	(%edx), %esi
+  2fe3c7: d9 5e 08                     	fstps	0x8(%esi)
+  2fe3ca: e8 b9 ce d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fe3cf: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe3d5: 8d 54 24 2c                  	leal	0x2c(%esp), %edx
+  2fe3d9: 52                           	pushl	%edx
+  2fe3da: 8b 08                        	movl	(%eax), %ecx
+  2fe3dc: 81 c1 84 01 00 00            	addl	$0x184, %ecx            # imm = 0x184
+  2fe3e2: 51                           	pushl	%ecx
+  2fe3e3: e8 20 c0 d4 ff               	calll	0x4a408 <.plt+0x5f40>
+  2fe3e8: 83 c4 24                     	addl	$0x24, %esp
+  2fe3eb: 8b 45 00                     	movl	(%ebp), %eax
+  2fe3ee: 83 f8 02                     	cmpl	$0x2, %eax
+  2fe3f1: 0f 84 fd 08 00 00            	je	0x2fecf4 <cbelta_+0xb9a>
+  2fe3f7: 83 f8 01                     	cmpl	$0x1, %eax
+  2fe3fa: 0f 84 4a 08 00 00            	je	0x2fec4a <cbelta_+0xaf0>
+  2fe400: d9 44 24 08                  	flds	0x8(%esp)
+  2fe404: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fe40a: d9 02                        	flds	(%edx)
+  2fe40c: d8 d1                        	fcom	%st(1)
+  2fe40e: df e0                        	fnstsw	%ax
+  2fe410: 9e                           	sahf
+  2fe411: 0f 83 6d 01 00 00            	jae	0x2fe584 <cbelta_+0x42a>
+  2fe417: 8d 93 40 ec ff ff            	leal	-0x13c0(%ebx), %edx
+  2fe41d: d9 c9                        	fxch	%st(1)
+  2fe41f: d8 12                        	fcoms	(%edx)
+  2fe421: df e0                        	fnstsw	%ax
+  2fe423: 9e                           	sahf
+  2fe424: 0f 83 ac 0c 00 00            	jae	0x2ff0d6 <cbelta_+0xf7c>
+  2fe42a: d9 44 24 04                  	flds	0x4(%esp)
+  2fe42e: d8 e9                        	fsubr	%st(1), %st
+  2fe430: 8d 93 3c ec ff ff            	leal	-0x13c4(%ebx), %edx
+  2fe436: d9 02                        	flds	(%edx)
+  2fe438: d9 c9                        	fxch	%st(1)
+  2fe43a: d9 e1                        	fabs
+  2fe43c: d8 d9                        	fcomp	%st(1)
+  2fe43e: df e0                        	fnstsw	%ax
+  2fe440: 9e                           	sahf
+  2fe441: 77 1d                        	ja	0x2fe460 <cbelta_+0x306>
+  2fe443: dd d9                        	fstp	%st(1)
+  2fe445: dd d8                        	fstp	%st(0)
+  2fe447: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe44d: 8b 10                        	movl	(%eax), %edx
+  2fe44f: d9 82 84 01 00 00            	flds	0x184(%edx)
+  2fe455: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe45b: e9 26 01 00 00               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe460: d9 04 24                     	flds	(%esp)
+  2fe463: de ea                        	fsubrp	%st, %st(2)
+  2fe465: d9 c9                        	fxch	%st(1)
+  2fe467: d9 e1                        	fabs
+  2fe469: de d9                        	fcompp
+  2fe46b: df e0                        	fnstsw	%ax
+  2fe46d: 9e                           	sahf
+  2fe46e: 77 19                        	ja	0x2fe489 <cbelta_+0x32f>
+  2fe470: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe476: 8b 10                        	movl	(%eax), %edx
+  2fe478: d9 82 80 01 00 00            	flds	0x180(%edx)
+  2fe47e: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe484: e9 fd 00 00 00               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe489: d9 44 24 10                  	flds	0x10(%esp)
+  2fe48d: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fe493: 8d 8b 58 ec ff ff            	leal	-0x13a8(%ebx), %ecx
+  2fe499: 8b 12                        	movl	(%edx), %edx
+  2fe49b: d9 82 84 01 00 00            	flds	0x184(%edx)
+  2fe4a1: d8 e1                        	fsub	%st(1), %st
+  2fe4a3: d9 e1                        	fabs
+  2fe4a5: d8 19                        	fcomps	(%ecx)
+  2fe4a7: df e0                        	fnstsw	%ax
+  2fe4a9: 9e                           	sahf
+  2fe4aa: 77 0b                        	ja	0x2fe4b7 <cbelta_+0x35d>
+  2fe4ac: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe4b2: e9 cf 00 00 00               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe4b7: dd d9                        	fstp	%st(1)
+  2fe4b9: dd d8                        	fstp	%st(0)
+  2fe4bb: 8d 83 c0 ec ff ff            	leal	-0x1340(%ebx), %eax
+  2fe4c1: 50                           	pushl	%eax
+  2fe4c2: e8 11 c1 d4 ff               	calll	0x4a5d8 <.plt+0x6110>
+  2fe4c7: 8d 8b b8 ec ff ff            	leal	-0x1348(%ebx), %ecx
+  2fe4cd: 8d 93 bc ec ff ff            	leal	-0x1344(%ebx), %edx
+  2fe4d3: 8d 44 24 0c                  	leal	0xc(%esp), %eax
+  2fe4d7: 50                           	pushl	%eax
+  2fe4d8: 52                           	pushl	%edx
+  2fe4d9: 51                           	pushl	%ecx
+  2fe4da: e8 d9 87 d4 ff               	calll	0x46cb8 <.plt+0x27f0>
+  2fe4df: 8d 83 b4 ec ff ff            	leal	-0x134c(%ebx), %eax
+  2fe4e5: 50                           	pushl	%eax
+  2fe4e6: e8 fd cc d4 ff               	calll	0x4b1e8 <.plt+0x6d20>
+  2fe4eb: d9 44 24 24                  	flds	0x24(%esp)
+  2fe4ef: d8 64 24 28                  	fsubs	0x28(%esp)
+  2fe4f3: 8d 83 50 ec ff ff            	leal	-0x13b0(%ebx), %eax
+  2fe4f9: d8 08                        	fmuls	(%eax)
+  2fe4fb: d9 5c 24 44                  	fstps	0x44(%esp)
+  2fe4ff: 8d 4c 24 44                  	leal	0x44(%esp), %ecx
+  2fe503: 8d 93 b0 ec ff ff            	leal	-0x1350(%ebx), %edx
+  2fe509: 52                           	pushl	%edx
+  2fe50a: 51                           	pushl	%ecx
+  2fe50b: e8 48 92 d4 ff               	calll	0x47758 <.plt+0x3290>
+  2fe510: 8d 83 58 ec ff ff            	leal	-0x13a8(%ebx), %eax
+  2fe516: 8d 54 24 40                  	leal	0x40(%esp), %edx
+  2fe51a: d9 00                        	flds	(%eax)
+  2fe51c: d9 5c 24 40                  	fstps	0x40(%esp)
+  2fe520: 52                           	pushl	%edx
+  2fe521: e8 62 cd d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fe526: 8d b3 a0 ec ff ff            	leal	-0x1360(%ebx), %esi
+  2fe52c: 8d 8b a4 ec ff ff            	leal	-0x135c(%ebx), %ecx
+  2fe532: 8d 93 a8 ec ff ff            	leal	-0x1358(%ebx), %edx
+  2fe538: 8d 83 ac ec ff ff            	leal	-0x1354(%ebx), %eax
+  2fe53e: 50                           	pushl	%eax
+  2fe53f: 52                           	pushl	%edx
+  2fe540: 51                           	pushl	%ecx
+  2fe541: 56                           	pushl	%esi
+  2fe542: e8 01 b5 d4 ff               	calll	0x49a48 <.plt+0x5580>
+  2fe547: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe54d: 8b 10                        	movl	(%eax), %edx
+  2fe54f: 8d 8a 84 01 00 00            	leal	0x184(%edx), %ecx
+  2fe555: 81 c2 80 01 00 00            	addl	$0x180, %edx            # imm = 0x180
+  2fe55b: 52                           	pushl	%edx
+  2fe55c: 51                           	pushl	%ecx
+  2fe55d: e8 a6 be d4 ff               	calll	0x4a408 <.plt+0x5f40>
+  2fe562: 83 c4 38                     	addl	$0x38, %esp
+  2fe565: 8b 45 00                     	movl	(%ebp), %eax
+  2fe568: 83 f8 02                     	cmpl	$0x2, %eax
+  2fe56b: 0f 84 c2 02 00 00            	je	0x2fe833 <cbelta_+0x6d9>
+  2fe571: 83 f8 01                     	cmpl	$0x1, %eax
+  2fe574: 0f 84 fe 01 00 00            	je	0x2fe778 <cbelta_+0x61e>
+  2fe57a: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fe580: d9 00                        	flds	(%eax)
+  2fe582: eb 02                        	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe584: dd d9                        	fstp	%st(1)
+  2fe586: d9 44 24 0c                  	flds	0xc(%esp)
+  2fe58a: d8 d1                        	fcom	%st(1)
+  2fe58c: d9 c9                        	fxch	%st(1)
+  2fe58e: dd d8                        	fstp	%st(0)
+  2fe590: df e0                        	fnstsw	%ax
+  2fe592: 9e                           	sahf
+  2fe593: 0f 86 44 0b 00 00            	jbe	0x2ff0dd <cbelta_+0xf83>
+  2fe599: 8d 93 40 ec ff ff            	leal	-0x13c0(%ebx), %edx
+  2fe59f: d8 12                        	fcoms	(%edx)
+  2fe5a1: df e0                        	fnstsw	%ax
+  2fe5a3: 9e                           	sahf
+  2fe5a4: 0f 83 3a 0b 00 00            	jae	0x2ff0e4 <cbelta_+0xf8a>
+  2fe5aa: d9 44 24 04                  	flds	0x4(%esp)
+  2fe5ae: d8 e9                        	fsubr	%st(1), %st
+  2fe5b0: 8d 93 3c ec ff ff            	leal	-0x13c4(%ebx), %edx
+  2fe5b6: d9 02                        	flds	(%edx)
+  2fe5b8: d9 c9                        	fxch	%st(1)
+  2fe5ba: d9 e1                        	fabs
+  2fe5bc: d8 d9                        	fcomp	%st(1)
+  2fe5be: df e0                        	fnstsw	%ax
+  2fe5c0: 9e                           	sahf
+  2fe5c1: 77 1d                        	ja	0x2fe5e0 <cbelta_+0x486>
+  2fe5c3: dd d9                        	fstp	%st(1)
+  2fe5c5: dd d8                        	fstp	%st(0)
+  2fe5c7: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe5cd: 8b 10                        	movl	(%eax), %edx
+  2fe5cf: d9 82 84 01 00 00            	flds	0x184(%edx)
+  2fe5d5: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe5db: e9 8d 01 00 00               	jmp	0x2fe76d <cbelta_+0x613>
+  2fe5e0: d9 04 24                     	flds	(%esp)
+  2fe5e3: de ea                        	fsubrp	%st, %st(2)
+  2fe5e5: d9 c9                        	fxch	%st(1)
+  2fe5e7: d9 e1                        	fabs
+  2fe5e9: de d9                        	fcompp
+  2fe5eb: df e0                        	fnstsw	%ax
+  2fe5ed: 9e                           	sahf
+  2fe5ee: 77 19                        	ja	0x2fe609 <cbelta_+0x4af>
+  2fe5f0: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe5f6: 8b 10                        	movl	(%eax), %edx
+  2fe5f8: d9 82 80 01 00 00            	flds	0x180(%edx)
+  2fe5fe: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe604: e9 64 01 00 00               	jmp	0x2fe76d <cbelta_+0x613>
+  2fe609: d9 44 24 10                  	flds	0x10(%esp)
+  2fe60d: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fe613: 8d 8b 58 ec ff ff            	leal	-0x13a8(%ebx), %ecx
+  2fe619: 8b 12                        	movl	(%edx), %edx
+  2fe61b: d9 82 84 01 00 00            	flds	0x184(%edx)
+  2fe621: d8 e1                        	fsub	%st(1), %st
+  2fe623: d9 e1                        	fabs
+  2fe625: d8 19                        	fcomps	(%ecx)
+  2fe627: df e0                        	fnstsw	%ax
+  2fe629: 9e                           	sahf
+  2fe62a: 77 0b                        	ja	0x2fe637 <cbelta_+0x4dd>
+  2fe62c: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe632: e9 36 01 00 00               	jmp	0x2fe76d <cbelta_+0x613>
+  2fe637: dd d8                        	fstp	%st(0)
+  2fe639: 8d 83 8c ec ff ff            	leal	-0x1374(%ebx), %eax
+  2fe63f: 50                           	pushl	%eax
+  2fe640: e8 93 bf d4 ff               	calll	0x4a5d8 <.plt+0x6110>
+  2fe645: 8d 8b 84 ec ff ff            	leal	-0x137c(%ebx), %ecx
+  2fe64b: 8d 93 88 ec ff ff            	leal	-0x1378(%ebx), %edx
+  2fe651: 8d 44 24 10                  	leal	0x10(%esp), %eax
+  2fe655: 50                           	pushl	%eax
+  2fe656: 52                           	pushl	%edx
+  2fe657: 51                           	pushl	%ecx
+  2fe658: e8 5b 86 d4 ff               	calll	0x46cb8 <.plt+0x27f0>
+  2fe65d: 8d 83 80 ec ff ff            	leal	-0x1380(%ebx), %eax
+  2fe663: 50                           	pushl	%eax
+  2fe664: e8 7f cb d4 ff               	calll	0x4b1e8 <.plt+0x6d20>
+  2fe669: d9 44 24 24                  	flds	0x24(%esp)
+  2fe66d: d8 64 24 28                  	fsubs	0x28(%esp)
+  2fe671: 8d 83 50 ec ff ff            	leal	-0x13b0(%ebx), %eax
+  2fe677: d8 08                        	fmuls	(%eax)
+  2fe679: d9 5c 24 48                  	fstps	0x48(%esp)
+  2fe67d: 8d 4c 24 48                  	leal	0x48(%esp), %ecx
+  2fe681: 8d 93 7c ec ff ff            	leal	-0x1384(%ebx), %edx
+  2fe687: 52                           	pushl	%edx
+  2fe688: 51                           	pushl	%ecx
+  2fe689: e8 ca 90 d4 ff               	calll	0x47758 <.plt+0x3290>
+  2fe68e: 8d 83 58 ec ff ff            	leal	-0x13a8(%ebx), %eax
+  2fe694: 8d 54 24 40                  	leal	0x40(%esp), %edx
+  2fe698: d9 00                        	flds	(%eax)
+  2fe69a: d9 5c 24 40                  	fstps	0x40(%esp)
+  2fe69e: 52                           	pushl	%edx
+  2fe69f: e8 e4 cb d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fe6a4: 8d b3 6c ec ff ff            	leal	-0x1394(%ebx), %esi
+  2fe6aa: 8d 8b 70 ec ff ff            	leal	-0x1390(%ebx), %ecx
+  2fe6b0: 8d 93 74 ec ff ff            	leal	-0x138c(%ebx), %edx
+  2fe6b6: 8d 83 78 ec ff ff            	leal	-0x1388(%ebx), %eax
+  2fe6bc: 50                           	pushl	%eax
+  2fe6bd: 52                           	pushl	%edx
+  2fe6be: 51                           	pushl	%ecx
+  2fe6bf: 56                           	pushl	%esi
+  2fe6c0: e8 83 b3 d4 ff               	calll	0x49a48 <.plt+0x5580>
+  2fe6c5: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe6cb: 8b 10                        	movl	(%eax), %edx
+  2fe6cd: 8d 8a 84 01 00 00            	leal	0x184(%edx), %ecx
+  2fe6d3: 81 c2 80 01 00 00            	addl	$0x180, %edx            # imm = 0x180
+  2fe6d9: 52                           	pushl	%edx
+  2fe6da: 51                           	pushl	%ecx
+  2fe6db: e8 28 bd d4 ff               	calll	0x4a408 <.plt+0x5f40>
+  2fe6e0: 83 c4 38                     	addl	$0x38, %esp
+  2fe6e3: 8b 45 00                     	movl	(%ebp), %eax
+  2fe6e6: 83 f8 02                     	cmpl	$0x2, %eax
+  2fe6e9: 0f 84 ad 03 00 00            	je	0x2fea9c <cbelta_+0x942>
+  2fe6ef: 83 f8 01                     	cmpl	$0x1, %eax
+  2fe6f2: 0f 84 fa 02 00 00            	je	0x2fe9f2 <cbelta_+0x898>
+  2fe6f8: eb 73                        	jmp	0x2fe76d <cbelta_+0x613>
+  2fe6fa: 8d 83 1c ed ff ff            	leal	-0x12e4(%ebx), %eax
+  2fe700: 50                           	pushl	%eax
+  2fe701: e8 e2 ca d4 ff               	calll	0x4b1e8 <.plt+0x6d20>
+  2fe706: 8d bb 0c ed ff ff            	leal	-0x12f4(%ebx), %edi
+  2fe70c: 8d 8b 10 ed ff ff            	leal	-0x12f0(%ebx), %ecx
+  2fe712: 8d 93 14 ed ff ff            	leal	-0x12ec(%ebx), %edx
+  2fe718: 8d 83 18 ed ff ff            	leal	-0x12e8(%ebx), %eax
+  2fe71e: 50                           	pushl	%eax
+  2fe71f: 52                           	pushl	%edx
+  2fe720: 51                           	pushl	%ecx
+  2fe721: 57                           	pushl	%edi
+  2fe722: e8 21 b3 d4 ff               	calll	0x49a48 <.plt+0x5580>
+  2fe727: 83 c4 14                     	addl	$0x14, %esp
+  2fe72a: d9 44 24 3c                  	flds	0x3c(%esp)
+  2fe72e: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fe734: d8 1a                        	fcomps	(%edx)
+  2fe736: df e0                        	fnstsw	%ax
+  2fe738: 9e                           	sahf
+  2fe739: 0f 83 15 fb ff ff            	jae	0x2fe254 <cbelta_+0xfa>
+  2fe73f: d9 44 24 10                  	flds	0x10(%esp)
+  2fe743: 8d ab 44 31 00 00            	leal	0x3144(%ebx), %ebp
+  2fe749: 8b 45 00                     	movl	(%ebp), %eax
+  2fe74c: d9 90 80 01 00 00            	fsts	0x180(%eax)
+  2fe752: 8b 55 00                     	movl	(%ebp), %edx
+  2fe755: d9 92 84 01 00 00            	fsts	0x184(%edx)
+  2fe75b: 8b 4d 00                     	movl	(%ebp), %ecx
+  2fe75e: d9 91 88 01 00 00            	fsts	0x188(%ecx)
+  2fe764: 8b 75 00                     	movl	(%ebp), %esi
+  2fe767: d9 9e 88 01 00 00            	fstps	0x188(%esi)
+  2fe76d: 8b 5c 24 38                  	movl	0x38(%esp), %ebx
+  2fe771: 83 c4 40                     	addl	$0x40, %esp
+  2fe774: 5d                           	popl	%ebp
+  2fe775: 5e                           	popl	%esi
+  2fe776: 5f                           	popl	%edi
+  2fe777: c3                           	retl
+  2fe778: 8d 83 b4 33 00 00            	leal	0x33b4(%ebx), %eax
+  2fe77e: 8d 93 08 34 00 00            	leal	0x3408(%ebx), %edx
+  2fe784: 8b 08                        	movl	(%eax), %ecx
+  2fe786: 8d 83 b4 34 00 00            	leal	0x34b4(%ebx), %eax
+  2fe78c: 8b 3a                        	movl	(%edx), %edi
+  2fe78e: 8b 31                        	movl	(%ecx), %esi
+  2fe790: 89 77 04                     	movl	%esi, 0x4(%edi)
+  2fe793: ff 30                        	pushl	(%eax)
+  2fe795: e8 ce 00 d5 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2fe79a: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fe79e: 50                           	pushl	%eax
+  2fe79f: e8 84 88 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2fe7a4: d9 44 24 30                  	flds	0x30(%esp)
+  2fe7a8: d9 44 24 18                  	flds	0x18(%esp)
+  2fe7ac: d8 d1                        	fcom	%st(1)
+  2fe7ae: df e0                        	fnstsw	%ax
+  2fe7b0: 9e                           	sahf
+  2fe7b1: 77 02                        	ja	0x2fe7b5 <cbelta_+0x65b>
+  2fe7b3: dd d1                        	fst	%st(1)
+  2fe7b5: dd d8                        	fstp	%st(0)
+  2fe7b7: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fe7bd: 8d 7c 24 24                  	leal	0x24(%esp), %edi
+  2fe7c1: 8d 74 24 20                  	leal	0x20(%esp), %esi
+  2fe7c5: 56                           	pushl	%esi
+  2fe7c6: 8b 0a                        	movl	(%edx), %ecx
+  2fe7c8: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fe7ce: 57                           	pushl	%edi
+  2fe7cf: e8 e4 aa d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fe7d4: 83 c4 10                     	addl	$0x10, %esp
+  2fe7d7: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fe7db: 85 c0                        	testl	%eax, %eax
+  2fe7dd: 75 0d                        	jne	0x2fe7ec <cbelta_+0x692>
+  2fe7df: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fe7e5: d9 00                        	flds	(%eax)
+  2fe7e7: e9 9a fd ff ff               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe7ec: e8 e7 fb d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fe7f1: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fe7f7: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe7fd: 8d bb 9c ec ff ff            	leal	-0x1364(%ebx), %edi
+  2fe803: 8d b3 fc 54 cb ff            	leal	-0x34ab04(%ebx), %esi
+  2fe809: 8b 08                        	movl	(%eax), %ecx
+  2fe80b: d9 02                        	flds	(%edx)
+  2fe80d: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fe813: 8d 83 98 ec ff ff            	leal	-0x1368(%ebx), %eax
+  2fe819: 6a 2e                        	pushl	$0x2e
+  2fe81b: 56                           	pushl	%esi
+  2fe81c: 57                           	pushl	%edi
+  2fe81d: 50                           	pushl	%eax
+  2fe81e: e8 b5 ab d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fe823: 83 c4 10                     	addl	$0x10, %esp
+  2fe826: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fe82c: d9 00                        	flds	(%eax)
+  2fe82e: e9 53 fd ff ff               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe833: d9 44 24 04                  	flds	0x4(%esp)
+  2fe837: d9 44 24 24                  	flds	0x24(%esp)
+  2fe83b: d9 04 24                     	flds	(%esp)
+  2fe83e: d8 ea                        	fsubr	%st(2), %st
+  2fe840: d9 44 24 08                  	flds	0x8(%esp)
+  2fe844: de eb                        	fsubrp	%st, %st(3)
+  2fe846: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fe84c: 8d 4c 24 24                  	leal	0x24(%esp), %ecx
+  2fe850: 8b 10                        	movl	(%eax), %edx
+  2fe852: d9 42 0c                     	flds	0xc(%edx)
+  2fe855: dc ea                        	fsubr	%st, %st(2)
+  2fe857: d9 42 08                     	flds	0x8(%edx)
+  2fe85a: de e9                        	fsubrp	%st, %st(1)
+  2fe85c: de f1                        	fdivp	%st, %st(1)
+  2fe85e: de ca                        	fmulp	%st, %st(2)
+  2fe860: de c1                        	faddp	%st, %st(1)
+  2fe862: d9 5c 24 24                  	fstps	0x24(%esp)
+  2fe866: 51                           	pushl	%ecx
+  2fe867: e8 1c ca d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fe86c: 59                           	popl	%ecx
+  2fe86d: be 01 00 00 00               	movl	$0x1, %esi
+  2fe872: 8d 8b b4 34 00 00            	leal	0x34b4(%ebx), %ecx
+  2fe878: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fe87e: 8b 10                        	movl	(%eax), %edx
+  2fe880: c7 42 04 01 00 00 00         	movl	$0x1, 0x4(%edx)
+  2fe887: ff 31                        	pushl	(%ecx)
+  2fe889: e8 da ff d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2fe88e: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fe892: 50                           	pushl	%eax
+  2fe893: e8 90 87 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2fe898: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fe89e: 8d 4c 24 30                  	leal	0x30(%esp), %ecx
+  2fe8a2: 51                           	pushl	%ecx
+  2fe8a3: 8b 10                        	movl	(%eax), %edx
+  2fe8a5: c7 42 04 02 00 00 00         	movl	$0x2, 0x4(%edx)
+  2fe8ac: e8 57 fd d4 ff               	calll	0x4e608 <.plt+0xa140>
+  2fe8b1: d9 5c 24 48                  	fstps	0x48(%esp)
+  2fe8b5: 8d 54 24 28                  	leal	0x28(%esp), %edx
+  2fe8b9: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2fe8bd: 50                           	pushl	%eax
+  2fe8be: 52                           	pushl	%edx
+  2fe8bf: e8 f4 a9 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fe8c4: 83 c4 14                     	addl	$0x14, %esp
+  2fe8c7: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fe8cb: 85 c0                        	testl	%eax, %eax
+  2fe8cd: 74 2c                        	je	0x2fe8fb <cbelta_+0x7a1>
+  2fe8cf: 8d bb 48 ec ff ff            	leal	-0x13b8(%ebx), %edi
+  2fe8d5: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fe8db: 8d 8b 4c ec ff ff            	leal	-0x13b4(%ebx), %ecx
+  2fe8e1: d9 02                        	flds	(%edx)
+  2fe8e3: d9 01                        	flds	(%ecx)
+  2fe8e5: dc e1                        	fsub	%st, %st(1)
+  2fe8e7: be 03 00 00 00               	movl	$0x3, %esi
+  2fe8ec: d9 c9                        	fxch	%st(1)
+  2fe8ee: d9 e1                        	fabs
+  2fe8f0: d8 1f                        	fcomps	(%edi)
+  2fe8f2: df e0                        	fnstsw	%ax
+  2fe8f4: 9e                           	sahf
+  2fe8f5: 73 73                        	jae	0x2fe96a <cbelta_+0x810>
+  2fe8f7: dd d8                        	fstp	%st(0)
+  2fe8f9: eb 21                        	jmp	0x2fe91c <cbelta_+0x7c2>
+  2fe8fb: d9 44 24 3c                  	flds	0x3c(%esp)
+  2fe8ff: 8d 8b 48 ec ff ff            	leal	-0x13b8(%ebx), %ecx
+  2fe905: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fe90b: d9 02                        	flds	(%edx)
+  2fe90d: dc e9                        	fsubr	%st, %st(1)
+  2fe90f: d9 c9                        	fxch	%st(1)
+  2fe911: d9 e1                        	fabs
+  2fe913: d8 19                        	fcomps	(%ecx)
+  2fe915: df e0                        	fnstsw	%ax
+  2fe917: 9e                           	sahf
+  2fe918: 73 25                        	jae	0x2fe93f <cbelta_+0x7e5>
+  2fe91a: dd d8                        	fstp	%st(0)
+  2fe91c: d9 44 24 28                  	flds	0x28(%esp)
+  2fe920: d9 44 24 10                  	flds	0x10(%esp)
+  2fe924: d8 d1                        	fcom	%st(1)
+  2fe926: df e0                        	fnstsw	%ax
+  2fe928: 9e                           	sahf
+  2fe929: 77 02                        	ja	0x2fe92d <cbelta_+0x7d3>
+  2fe92b: dd d1                        	fst	%st(1)
+  2fe92d: dd d8                        	fstp	%st(0)
+  2fe92f: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fe935: 8b 0a                        	movl	(%edx), %ecx
+  2fe937: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fe93d: eb 45                        	jmp	0x2fe984 <cbelta_+0x82a>
+  2fe93f: 83 fe 03                     	cmpl	$0x3, %esi
+  2fe942: 7d 1c                        	jge	0x2fe960 <cbelta_+0x806>
+  2fe944: d8 44 24 24                  	fadds	0x24(%esp)
+  2fe948: d8 64 24 3c                  	fsubs	0x3c(%esp)
+  2fe94c: d9 5c 24 24                  	fstps	0x24(%esp)
+  2fe950: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2fe954: 50                           	pushl	%eax
+  2fe955: e8 2e c9 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fe95a: 59                           	popl	%ecx
+  2fe95b: 83 c6 01                     	addl	$0x1, %esi
+  2fe95e: eb 1b                        	jmp	0x2fe97b <cbelta_+0x821>
+  2fe960: dd d8                        	fstp	%st(0)
+  2fe962: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fe968: d9 00                        	flds	(%eax)
+  2fe96a: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe970: 8b 10                        	movl	(%eax), %edx
+  2fe972: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2fe978: 83 c6 01                     	addl	$0x1, %esi
+  2fe97b: 83 fe 04                     	cmpl	$0x4, %esi
+  2fe97e: 0f 8c ee fe ff ff            	jl	0x2fe872 <cbelta_+0x718>
+  2fe984: 8d 54 24 1c                  	leal	0x1c(%esp), %edx
+  2fe988: 8d 44 24 18                  	leal	0x18(%esp), %eax
+  2fe98c: 50                           	pushl	%eax
+  2fe98d: 52                           	pushl	%edx
+  2fe98e: e8 25 a9 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fe993: 83 c4 08                     	addl	$0x8, %esp
+  2fe996: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fe99a: 85 c0                        	testl	%eax, %eax
+  2fe99c: 75 0d                        	jne	0x2fe9ab <cbelta_+0x851>
+  2fe99e: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fe9a4: d9 00                        	flds	(%eax)
+  2fe9a6: e9 db fb ff ff               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe9ab: e8 28 fa d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fe9b0: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fe9b6: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fe9bc: 8d bb 94 ec ff ff            	leal	-0x136c(%ebx), %edi
+  2fe9c2: 8d b3 cc 54 cb ff            	leal	-0x34ab34(%ebx), %esi
+  2fe9c8: 8b 08                        	movl	(%eax), %ecx
+  2fe9ca: d9 02                        	flds	(%edx)
+  2fe9cc: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fe9d2: 8d 83 90 ec ff ff            	leal	-0x1370(%ebx), %eax
+  2fe9d8: 6a 2e                        	pushl	$0x2e
+  2fe9da: 56                           	pushl	%esi
+  2fe9db: 57                           	pushl	%edi
+  2fe9dc: 50                           	pushl	%eax
+  2fe9dd: e8 f6 a9 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fe9e2: 83 c4 10                     	addl	$0x10, %esp
+  2fe9e5: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fe9eb: d9 00                        	flds	(%eax)
+  2fe9ed: e9 94 fb ff ff               	jmp	0x2fe586 <cbelta_+0x42c>
+  2fe9f2: 8d 83 b4 33 00 00            	leal	0x33b4(%ebx), %eax
+  2fe9f8: 8d 93 08 34 00 00            	leal	0x3408(%ebx), %edx
+  2fe9fe: 8d bb b4 34 00 00            	leal	0x34b4(%ebx), %edi
+  2fea04: 8b 08                        	movl	(%eax), %ecx
+  2fea06: 8b 32                        	movl	(%edx), %esi
+  2fea08: 8b 29                        	movl	(%ecx), %ebp
+  2fea0a: 89 6e 04                     	movl	%ebp, 0x4(%esi)
+  2fea0d: ff 37                        	pushl	(%edi)
+  2fea0f: e8 54 fe d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2fea14: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fea18: 50                           	pushl	%eax
+  2fea19: e8 0a 86 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2fea1e: d9 44 24 30                  	flds	0x30(%esp)
+  2fea22: d9 44 24 18                  	flds	0x18(%esp)
+  2fea26: d8 d1                        	fcom	%st(1)
+  2fea28: df e0                        	fnstsw	%ax
+  2fea2a: 9e                           	sahf
+  2fea2b: 77 02                        	ja	0x2fea2f <cbelta_+0x8d5>
+  2fea2d: dd d1                        	fst	%st(1)
+  2fea2f: dd d8                        	fstp	%st(0)
+  2fea31: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fea37: 8d 74 24 24                  	leal	0x24(%esp), %esi
+  2fea3b: 8d 6c 24 20                  	leal	0x20(%esp), %ebp
+  2fea3f: 55                           	pushl	%ebp
+  2fea40: 8b 0a                        	movl	(%edx), %ecx
+  2fea42: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fea48: 56                           	pushl	%esi
+  2fea49: e8 6a a8 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fea4e: 83 c4 10                     	addl	$0x10, %esp
+  2fea51: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fea55: 85 c0                        	testl	%eax, %eax
+  2fea57: 0f 84 10 fd ff ff            	je	0x2fe76d <cbelta_+0x613>
+  2fea5d: e8 76 f9 d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fea62: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fea68: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fea6e: 8d bb 64 ec ff ff            	leal	-0x139c(%ebx), %edi
+  2fea74: 8d b3 68 ec ff ff            	leal	-0x1398(%ebx), %esi
+  2fea7a: 8b 08                        	movl	(%eax), %ecx
+  2fea7c: d9 02                        	flds	(%edx)
+  2fea7e: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fea84: 8d ab 9c 54 cb ff            	leal	-0x34ab64(%ebx), %ebp
+  2fea8a: 6a 2e                        	pushl	$0x2e
+  2fea8c: 55                           	pushl	%ebp
+  2fea8d: 56                           	pushl	%esi
+  2fea8e: 57                           	pushl	%edi
+  2fea8f: e8 44 a9 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fea94: 83 c4 10                     	addl	$0x10, %esp
+  2fea97: e9 d1 fc ff ff               	jmp	0x2fe76d <cbelta_+0x613>
+  2fea9c: d9 44 24 04                  	flds	0x4(%esp)
+  2feaa0: d9 44 24 24                  	flds	0x24(%esp)
+  2feaa4: d9 04 24                     	flds	(%esp)
+  2feaa7: d8 ea                        	fsubr	%st(2), %st
+  2feaa9: d9 44 24 0c                  	flds	0xc(%esp)
+  2feaad: de eb                        	fsubrp	%st, %st(3)
+  2feaaf: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2feab5: 8d 4c 24 24                  	leal	0x24(%esp), %ecx
+  2feab9: 8b 10                        	movl	(%eax), %edx
+  2feabb: d9 42 0c                     	flds	0xc(%edx)
+  2feabe: dc ea                        	fsubr	%st, %st(2)
+  2feac0: d9 42 08                     	flds	0x8(%edx)
+  2feac3: de e9                        	fsubrp	%st, %st(1)
+  2feac5: de f1                        	fdivp	%st, %st(1)
+  2feac7: de ca                        	fmulp	%st, %st(2)
+  2feac9: de c1                        	faddp	%st, %st(1)
+  2feacb: d9 5c 24 24                  	fstps	0x24(%esp)
+  2feacf: 51                           	pushl	%ecx
+  2fead0: e8 b3 c7 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fead5: 59                           	popl	%ecx
+  2fead6: bd 01 00 00 00               	movl	$0x1, %ebp
+  2feadb: 8d 8b b4 34 00 00            	leal	0x34b4(%ebx), %ecx
+  2feae1: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2feae7: 8b 10                        	movl	(%eax), %edx
+  2feae9: c7 42 04 01 00 00 00         	movl	$0x1, 0x4(%edx)
+  2feaf0: ff 31                        	pushl	(%ecx)
+  2feaf2: e8 71 fd d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2feaf7: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2feafb: 50                           	pushl	%eax
+  2feafc: e8 27 85 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2feb01: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2feb07: 8d 4c 24 30                  	leal	0x30(%esp), %ecx
+  2feb0b: 51                           	pushl	%ecx
+  2feb0c: 8b 10                        	movl	(%eax), %edx
+  2feb0e: c7 42 04 02 00 00 00         	movl	$0x2, 0x4(%edx)
+  2feb15: e8 ee fa d4 ff               	calll	0x4e608 <.plt+0xa140>
+  2feb1a: d9 5c 24 48                  	fstps	0x48(%esp)
+  2feb1e: 8d 54 24 28                  	leal	0x28(%esp), %edx
+  2feb22: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2feb26: 50                           	pushl	%eax
+  2feb27: 52                           	pushl	%edx
+  2feb28: e8 8b a7 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2feb2d: 83 c4 14                     	addl	$0x14, %esp
+  2feb30: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2feb34: 85 c0                        	testl	%eax, %eax
+  2feb36: 74 2c                        	je	0x2feb64 <cbelta_+0xa0a>
+  2feb38: 8d b3 48 ec ff ff            	leal	-0x13b8(%ebx), %esi
+  2feb3e: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2feb44: 8d 8b 4c ec ff ff            	leal	-0x13b4(%ebx), %ecx
+  2feb4a: d9 02                        	flds	(%edx)
+  2feb4c: d9 01                        	flds	(%ecx)
+  2feb4e: dc e1                        	fsub	%st, %st(1)
+  2feb50: bd 03 00 00 00               	movl	$0x3, %ebp
+  2feb55: d9 c9                        	fxch	%st(1)
+  2feb57: d9 e1                        	fabs
+  2feb59: d8 1e                        	fcomps	(%esi)
+  2feb5b: df e0                        	fnstsw	%ax
+  2feb5d: 9e                           	sahf
+  2feb5e: 73 73                        	jae	0x2febd3 <cbelta_+0xa79>
+  2feb60: dd d8                        	fstp	%st(0)
+  2feb62: eb 21                        	jmp	0x2feb85 <cbelta_+0xa2b>
+  2feb64: d9 44 24 3c                  	flds	0x3c(%esp)
+  2feb68: 8d 8b 48 ec ff ff            	leal	-0x13b8(%ebx), %ecx
+  2feb6e: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2feb74: d9 02                        	flds	(%edx)
+  2feb76: dc e9                        	fsubr	%st, %st(1)
+  2feb78: d9 c9                        	fxch	%st(1)
+  2feb7a: d9 e1                        	fabs
+  2feb7c: d8 19                        	fcomps	(%ecx)
+  2feb7e: df e0                        	fnstsw	%ax
+  2feb80: 9e                           	sahf
+  2feb81: 73 25                        	jae	0x2feba8 <cbelta_+0xa4e>
+  2feb83: dd d8                        	fstp	%st(0)
+  2feb85: d9 44 24 28                  	flds	0x28(%esp)
+  2feb89: d9 44 24 10                  	flds	0x10(%esp)
+  2feb8d: d8 d1                        	fcom	%st(1)
+  2feb8f: df e0                        	fnstsw	%ax
+  2feb91: 9e                           	sahf
+  2feb92: 77 02                        	ja	0x2feb96 <cbelta_+0xa3c>
+  2feb94: dd d1                        	fst	%st(1)
+  2feb96: dd d8                        	fstp	%st(0)
+  2feb98: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2feb9e: 8b 0a                        	movl	(%edx), %ecx
+  2feba0: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2feba6: eb 45                        	jmp	0x2febed <cbelta_+0xa93>
+  2feba8: 83 fd 03                     	cmpl	$0x3, %ebp
+  2febab: 7d 1c                        	jge	0x2febc9 <cbelta_+0xa6f>
+  2febad: d8 44 24 24                  	fadds	0x24(%esp)
+  2febb1: d8 64 24 3c                  	fsubs	0x3c(%esp)
+  2febb5: d9 5c 24 24                  	fstps	0x24(%esp)
+  2febb9: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2febbd: 50                           	pushl	%eax
+  2febbe: e8 c5 c6 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2febc3: 59                           	popl	%ecx
+  2febc4: 83 c5 01                     	addl	$0x1, %ebp
+  2febc7: eb 1b                        	jmp	0x2febe4 <cbelta_+0xa8a>
+  2febc9: dd d8                        	fstp	%st(0)
+  2febcb: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2febd1: d9 00                        	flds	(%eax)
+  2febd3: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2febd9: 8b 10                        	movl	(%eax), %edx
+  2febdb: d9 9a 88 01 00 00            	fstps	0x188(%edx)
+  2febe1: 83 c5 01                     	addl	$0x1, %ebp
+  2febe4: 83 fd 04                     	cmpl	$0x4, %ebp
+  2febe7: 0f 8c ee fe ff ff            	jl	0x2feadb <cbelta_+0x981>
+  2febed: 8d 54 24 1c                  	leal	0x1c(%esp), %edx
+  2febf1: 8d 44 24 18                  	leal	0x18(%esp), %eax
+  2febf5: 50                           	pushl	%eax
+  2febf6: 52                           	pushl	%edx
+  2febf7: e8 bc a6 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2febfc: 83 c4 08                     	addl	$0x8, %esp
+  2febff: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fec03: 85 c0                        	testl	%eax, %eax
+  2fec05: 0f 84 62 fb ff ff            	je	0x2fe76d <cbelta_+0x613>
+  2fec0b: e8 c8 f7 d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fec10: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fec16: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fec1c: 8d bb 5c ec ff ff            	leal	-0x13a4(%ebx), %edi
+  2fec22: 8d b3 60 ec ff ff            	leal	-0x13a0(%ebx), %esi
+  2fec28: 8b 08                        	movl	(%eax), %ecx
+  2fec2a: d9 02                        	flds	(%edx)
+  2fec2c: d9 99 88 01 00 00            	fstps	0x188(%ecx)
+  2fec32: 8d ab 6c 54 cb ff            	leal	-0x34ab94(%ebx), %ebp
+  2fec38: 6a 2e                        	pushl	$0x2e
+  2fec3a: 55                           	pushl	%ebp
+  2fec3b: 56                           	pushl	%esi
+  2fec3c: 57                           	pushl	%edi
+  2fec3d: e8 96 a7 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fec42: 83 c4 10                     	addl	$0x10, %esp
+  2fec45: e9 23 fb ff ff               	jmp	0x2fe76d <cbelta_+0x613>
+  2fec4a: 8d 93 08 34 00 00            	leal	0x3408(%ebx), %edx
+  2fec50: 8d 83 b4 33 00 00            	leal	0x33b4(%ebx), %eax
+  2fec56: 8b 08                        	movl	(%eax), %ecx
+  2fec58: 8d 83 b4 34 00 00            	leal	0x34b4(%ebx), %eax
+  2fec5e: 8b 3a                        	movl	(%edx), %edi
+  2fec60: 8b 31                        	movl	(%ecx), %esi
+  2fec62: 89 77 04                     	movl	%esi, 0x4(%edi)
+  2fec65: ff 30                        	pushl	(%eax)
+  2fec67: e8 fc fb d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2fec6c: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fec70: 50                           	pushl	%eax
+  2fec71: e8 b2 83 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2fec76: d9 44 24 30                  	flds	0x30(%esp)
+  2fec7a: d9 44 24 18                  	flds	0x18(%esp)
+  2fec7e: d8 d1                        	fcom	%st(1)
+  2fec80: df e0                        	fnstsw	%ax
+  2fec82: 9e                           	sahf
+  2fec83: 77 02                        	ja	0x2fec87 <cbelta_+0xb2d>
+  2fec85: dd d1                        	fst	%st(1)
+  2fec87: dd d8                        	fstp	%st(0)
+  2fec89: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fec8f: 8d 7c 24 24                  	leal	0x24(%esp), %edi
+  2fec93: 8d 74 24 20                  	leal	0x20(%esp), %esi
+  2fec97: 56                           	pushl	%esi
+  2fec98: 8b 0a                        	movl	(%edx), %ecx
+  2fec9a: d9 99 80 01 00 00            	fstps	0x180(%ecx)
+  2feca0: 57                           	pushl	%edi
+  2feca1: e8 12 a6 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2feca6: 83 c4 10                     	addl	$0x10, %esp
+  2feca9: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fecad: 85 c0                        	testl	%eax, %eax
+  2fecaf: 0f 84 4b f7 ff ff            	je	0x2fe400 <cbelta_+0x2a6>
+  2fecb5: e8 1e f7 d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fecba: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fecc0: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fecc6: 8d bb d0 ec ff ff            	leal	-0x1330(%ebx), %edi
+  2feccc: 8d b3 5c 55 cb ff            	leal	-0x34aaa4(%ebx), %esi
+  2fecd2: 8b 08                        	movl	(%eax), %ecx
+  2fecd4: d9 02                        	flds	(%edx)
+  2fecd6: d9 99 80 01 00 00            	fstps	0x180(%ecx)
+  2fecdc: 8d 83 cc ec ff ff            	leal	-0x1334(%ebx), %eax
+  2fece2: 6a 2e                        	pushl	$0x2e
+  2fece4: 56                           	pushl	%esi
+  2fece5: 57                           	pushl	%edi
+  2fece6: 50                           	pushl	%eax
+  2fece7: e8 ec a6 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fecec: 83 c4 10                     	addl	$0x10, %esp
+  2fecef: e9 0c f7 ff ff               	jmp	0x2fe400 <cbelta_+0x2a6>
+  2fecf4: d9 44 24 24                  	flds	0x24(%esp)
+  2fecf8: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fecfe: 8d 4c 24 24                  	leal	0x24(%esp), %ecx
+  2fed02: 8b 10                        	movl	(%eax), %edx
+  2fed04: d8 62 08                     	fsubs	0x8(%edx)
+  2fed07: d9 5c 24 24                  	fstps	0x24(%esp)
+  2fed0b: 51                           	pushl	%ecx
+  2fed0c: e8 77 c5 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fed11: 59                           	popl	%ecx
+  2fed12: be 01 00 00 00               	movl	$0x1, %esi
+  2fed17: 8d 8b b4 34 00 00            	leal	0x34b4(%ebx), %ecx
+  2fed1d: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fed23: 8b 10                        	movl	(%eax), %edx
+  2fed25: c7 42 04 01 00 00 00         	movl	$0x1, 0x4(%edx)
+  2fed2c: ff 31                        	pushl	(%ecx)
+  2fed2e: e8 35 fb d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2fed33: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fed37: 50                           	pushl	%eax
+  2fed38: e8 eb 82 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2fed3d: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fed43: 8d 4c 24 30                  	leal	0x30(%esp), %ecx
+  2fed47: 51                           	pushl	%ecx
+  2fed48: 8b 10                        	movl	(%eax), %edx
+  2fed4a: c7 42 04 02 00 00 00         	movl	$0x2, 0x4(%edx)
+  2fed51: e8 b2 f8 d4 ff               	calll	0x4e608 <.plt+0xa140>
+  2fed56: d9 5c 24 48                  	fstps	0x48(%esp)
+  2fed5a: 8d 54 24 28                  	leal	0x28(%esp), %edx
+  2fed5e: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2fed62: 50                           	pushl	%eax
+  2fed63: 52                           	pushl	%edx
+  2fed64: e8 4f a5 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fed69: 83 c4 14                     	addl	$0x14, %esp
+  2fed6c: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fed70: 85 c0                        	testl	%eax, %eax
+  2fed72: 74 2c                        	je	0x2feda0 <cbelta_+0xc46>
+  2fed74: 8d bb 48 ec ff ff            	leal	-0x13b8(%ebx), %edi
+  2fed7a: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fed80: 8d 8b 4c ec ff ff            	leal	-0x13b4(%ebx), %ecx
+  2fed86: d9 02                        	flds	(%edx)
+  2fed88: d9 01                        	flds	(%ecx)
+  2fed8a: dc e1                        	fsub	%st, %st(1)
+  2fed8c: be 03 00 00 00               	movl	$0x3, %esi
+  2fed91: d9 c9                        	fxch	%st(1)
+  2fed93: d9 e1                        	fabs
+  2fed95: d8 1f                        	fcomps	(%edi)
+  2fed97: df e0                        	fnstsw	%ax
+  2fed99: 9e                           	sahf
+  2fed9a: 73 73                        	jae	0x2fee0f <cbelta_+0xcb5>
+  2fed9c: dd d8                        	fstp	%st(0)
+  2fed9e: eb 21                        	jmp	0x2fedc1 <cbelta_+0xc67>
+  2feda0: d9 44 24 3c                  	flds	0x3c(%esp)
+  2feda4: 8d 8b 48 ec ff ff            	leal	-0x13b8(%ebx), %ecx
+  2fedaa: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fedb0: d9 02                        	flds	(%edx)
+  2fedb2: dc e9                        	fsubr	%st, %st(1)
+  2fedb4: d9 c9                        	fxch	%st(1)
+  2fedb6: d9 e1                        	fabs
+  2fedb8: d8 19                        	fcomps	(%ecx)
+  2fedba: df e0                        	fnstsw	%ax
+  2fedbc: 9e                           	sahf
+  2fedbd: 73 25                        	jae	0x2fede4 <cbelta_+0xc8a>
+  2fedbf: dd d8                        	fstp	%st(0)
+  2fedc1: d9 44 24 28                  	flds	0x28(%esp)
+  2fedc5: d9 44 24 10                  	flds	0x10(%esp)
+  2fedc9: d8 d1                        	fcom	%st(1)
+  2fedcb: df e0                        	fnstsw	%ax
+  2fedcd: 9e                           	sahf
+  2fedce: 77 02                        	ja	0x2fedd2 <cbelta_+0xc78>
+  2fedd0: dd d1                        	fst	%st(1)
+  2fedd2: dd d8                        	fstp	%st(0)
+  2fedd4: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2fedda: 8b 0a                        	movl	(%edx), %ecx
+  2feddc: d9 99 80 01 00 00            	fstps	0x180(%ecx)
+  2fede2: eb 45                        	jmp	0x2fee29 <cbelta_+0xccf>
+  2fede4: 83 fe 03                     	cmpl	$0x3, %esi
+  2fede7: 7d 1c                        	jge	0x2fee05 <cbelta_+0xcab>
+  2fede9: d8 44 24 24                  	fadds	0x24(%esp)
+  2feded: d8 64 24 3c                  	fsubs	0x3c(%esp)
+  2fedf1: d9 5c 24 24                  	fstps	0x24(%esp)
+  2fedf5: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2fedf9: 50                           	pushl	%eax
+  2fedfa: e8 89 c4 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fedff: 59                           	popl	%ecx
+  2fee00: 83 c6 01                     	addl	$0x1, %esi
+  2fee03: eb 1b                        	jmp	0x2fee20 <cbelta_+0xcc6>
+  2fee05: dd d8                        	fstp	%st(0)
+  2fee07: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2fee0d: d9 00                        	flds	(%eax)
+  2fee0f: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fee15: 8b 10                        	movl	(%eax), %edx
+  2fee17: d9 9a 80 01 00 00            	fstps	0x180(%edx)
+  2fee1d: 83 c6 01                     	addl	$0x1, %esi
+  2fee20: 83 fe 04                     	cmpl	$0x4, %esi
+  2fee23: 0f 8c ee fe ff ff            	jl	0x2fed17 <cbelta_+0xbbd>
+  2fee29: 8d 54 24 1c                  	leal	0x1c(%esp), %edx
+  2fee2d: 8d 44 24 18                  	leal	0x18(%esp), %eax
+  2fee31: 50                           	pushl	%eax
+  2fee32: 52                           	pushl	%edx
+  2fee33: e8 80 a4 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fee38: 83 c4 08                     	addl	$0x8, %esp
+  2fee3b: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fee3f: 85 c0                        	testl	%eax, %eax
+  2fee41: 0f 84 b9 f5 ff ff            	je	0x2fe400 <cbelta_+0x2a6>
+  2fee47: e8 8c f5 d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2fee4c: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fee52: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2fee58: 8d bb c8 ec ff ff            	leal	-0x1338(%ebx), %edi
+  2fee5e: 8d b3 2c 55 cb ff            	leal	-0x34aad4(%ebx), %esi
+  2fee64: 8b 08                        	movl	(%eax), %ecx
+  2fee66: d9 02                        	flds	(%edx)
+  2fee68: d9 99 80 01 00 00            	fstps	0x180(%ecx)
+  2fee6e: 8d 83 c4 ec ff ff            	leal	-0x133c(%ebx), %eax
+  2fee74: 6a 2e                        	pushl	$0x2e
+  2fee76: 56                           	pushl	%esi
+  2fee77: 57                           	pushl	%edi
+  2fee78: 50                           	pushl	%eax
+  2fee79: e8 5a a5 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fee7e: 83 c4 10                     	addl	$0x10, %esp
+  2fee81: e9 7a f5 ff ff               	jmp	0x2fe400 <cbelta_+0x2a6>
+  2fee86: 8d 83 b4 33 00 00            	leal	0x33b4(%ebx), %eax
+  2fee8c: 8d 93 08 34 00 00            	leal	0x3408(%ebx), %edx
+  2fee92: 8b 08                        	movl	(%eax), %ecx
+  2fee94: 8d 83 b4 34 00 00            	leal	0x34b4(%ebx), %eax
+  2fee9a: 8b 3a                        	movl	(%edx), %edi
+  2fee9c: 8b 31                        	movl	(%ecx), %esi
+  2fee9e: 89 77 04                     	movl	%esi, 0x4(%edi)
+  2feea1: ff 30                        	pushl	(%eax)
+  2feea3: e8 c0 f9 d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2feea8: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2feeac: 50                           	pushl	%eax
+  2feead: e8 76 81 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2feeb2: d9 44 24 30                  	flds	0x30(%esp)
+  2feeb6: d9 44 24 18                  	flds	0x18(%esp)
+  2feeba: d8 d1                        	fcom	%st(1)
+  2feebc: df e0                        	fnstsw	%ax
+  2feebe: 9e                           	sahf
+  2feebf: 77 02                        	ja	0x2feec3 <cbelta_+0xd69>
+  2feec1: dd d1                        	fst	%st(1)
+  2feec3: dd d8                        	fstp	%st(0)
+  2feec5: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2feecb: 8d 7c 24 24                  	leal	0x24(%esp), %edi
+  2feecf: 8d 74 24 20                  	leal	0x20(%esp), %esi
+  2feed3: 56                           	pushl	%esi
+  2feed4: 8b 0a                        	movl	(%edx), %ecx
+  2feed6: d9 99 84 01 00 00            	fstps	0x184(%ecx)
+  2feedc: 57                           	pushl	%edi
+  2feedd: e8 d6 a3 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2feee2: 83 c4 10                     	addl	$0x10, %esp
+  2feee5: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2feee9: 85 c0                        	testl	%eax, %eax
+  2feeeb: 0f 84 0d f4 ff ff            	je	0x2fe2fe <cbelta_+0x1a4>
+  2feef1: e8 e2 f4 d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2feef6: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2feefc: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2fef02: 8d bb f0 ec ff ff            	leal	-0x1310(%ebx), %edi
+  2fef08: 8d b3 bc 55 cb ff            	leal	-0x34aa44(%ebx), %esi
+  2fef0e: 8b 08                        	movl	(%eax), %ecx
+  2fef10: d9 02                        	flds	(%edx)
+  2fef12: d9 99 84 01 00 00            	fstps	0x184(%ecx)
+  2fef18: 8d 83 ec ec ff ff            	leal	-0x1314(%ebx), %eax
+  2fef1e: 6a 2e                        	pushl	$0x2e
+  2fef20: 56                           	pushl	%esi
+  2fef21: 57                           	pushl	%edi
+  2fef22: 50                           	pushl	%eax
+  2fef23: e8 b0 a4 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2fef28: 83 c4 10                     	addl	$0x10, %esp
+  2fef2b: e9 ce f3 ff ff               	jmp	0x2fe2fe <cbelta_+0x1a4>
+  2fef30: d9 44 24 24                  	flds	0x24(%esp)
+  2fef34: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fef3a: 8d 4c 24 24                  	leal	0x24(%esp), %ecx
+  2fef3e: 8b 10                        	movl	(%eax), %edx
+  2fef40: d8 62 0c                     	fsubs	0xc(%edx)
+  2fef43: d9 5c 24 24                  	fstps	0x24(%esp)
+  2fef47: 51                           	pushl	%ecx
+  2fef48: e8 3b c3 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2fef4d: 59                           	popl	%ecx
+  2fef4e: be 01 00 00 00               	movl	$0x1, %esi
+  2fef53: 8d 8b b4 34 00 00            	leal	0x34b4(%ebx), %ecx
+  2fef59: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fef5f: 8b 10                        	movl	(%eax), %edx
+  2fef61: c7 42 04 01 00 00 00         	movl	$0x1, 0x4(%edx)
+  2fef68: ff 31                        	pushl	(%ecx)
+  2fef6a: e8 f9 f8 d4 ff               	calll	0x4e868 <.plt+0xa3a0>
+  2fef6f: 8d 44 24 2c                  	leal	0x2c(%esp), %eax
+  2fef73: 50                           	pushl	%eax
+  2fef74: e8 af 80 d4 ff               	calll	0x47028 <.plt+0x2b60>
+  2fef79: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2fef7f: 8d 4c 24 30                  	leal	0x30(%esp), %ecx
+  2fef83: 51                           	pushl	%ecx
+  2fef84: 8b 10                        	movl	(%eax), %edx
+  2fef86: c7 42 04 02 00 00 00         	movl	$0x2, 0x4(%edx)
+  2fef8d: e8 76 f6 d4 ff               	calll	0x4e608 <.plt+0xa140>
+  2fef92: d9 5c 24 48                  	fstps	0x48(%esp)
+  2fef96: 8d 54 24 28                  	leal	0x28(%esp), %edx
+  2fef9a: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2fef9e: 50                           	pushl	%eax
+  2fef9f: 52                           	pushl	%edx
+  2fefa0: e8 13 a3 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2fefa5: 83 c4 14                     	addl	$0x14, %esp
+  2fefa8: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2fefac: 85 c0                        	testl	%eax, %eax
+  2fefae: 74 2c                        	je	0x2fefdc <cbelta_+0xe82>
+  2fefb0: 8d bb 48 ec ff ff            	leal	-0x13b8(%ebx), %edi
+  2fefb6: 8d 8b 4c ec ff ff            	leal	-0x13b4(%ebx), %ecx
+  2fefbc: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fefc2: d9 02                        	flds	(%edx)
+  2fefc4: d9 01                        	flds	(%ecx)
+  2fefc6: dc e1                        	fsub	%st, %st(1)
+  2fefc8: be 03 00 00 00               	movl	$0x3, %esi
+  2fefcd: d9 c9                        	fxch	%st(1)
+  2fefcf: d9 e1                        	fabs
+  2fefd1: d8 1f                        	fcomps	(%edi)
+  2fefd3: df e0                        	fnstsw	%ax
+  2fefd5: 9e                           	sahf
+  2fefd6: 73 73                        	jae	0x2ff04b <cbelta_+0xef1>
+  2fefd8: dd d8                        	fstp	%st(0)
+  2fefda: eb 21                        	jmp	0x2feffd <cbelta_+0xea3>
+  2fefdc: d9 44 24 3c                  	flds	0x3c(%esp)
+  2fefe0: 8d 8b 48 ec ff ff            	leal	-0x13b8(%ebx), %ecx
+  2fefe6: 8d 93 58 ec ff ff            	leal	-0x13a8(%ebx), %edx
+  2fefec: d9 02                        	flds	(%edx)
+  2fefee: dc e9                        	fsubr	%st, %st(1)
+  2feff0: d9 c9                        	fxch	%st(1)
+  2feff2: d9 e1                        	fabs
+  2feff4: d8 19                        	fcomps	(%ecx)
+  2feff6: df e0                        	fnstsw	%ax
+  2feff8: 9e                           	sahf
+  2feff9: 73 25                        	jae	0x2ff020 <cbelta_+0xec6>
+  2feffb: dd d8                        	fstp	%st(0)
+  2feffd: d9 44 24 28                  	flds	0x28(%esp)
+  2ff001: d9 44 24 10                  	flds	0x10(%esp)
+  2ff005: d8 d1                        	fcom	%st(1)
+  2ff007: df e0                        	fnstsw	%ax
+  2ff009: 9e                           	sahf
+  2ff00a: 77 02                        	ja	0x2ff00e <cbelta_+0xeb4>
+  2ff00c: dd d1                        	fst	%st(1)
+  2ff00e: dd d8                        	fstp	%st(0)
+  2ff010: 8d 93 44 31 00 00            	leal	0x3144(%ebx), %edx
+  2ff016: 8b 0a                        	movl	(%edx), %ecx
+  2ff018: d9 99 84 01 00 00            	fstps	0x184(%ecx)
+  2ff01e: eb 45                        	jmp	0x2ff065 <cbelta_+0xf0b>
+  2ff020: 83 fe 03                     	cmpl	$0x3, %esi
+  2ff023: 7d 1c                        	jge	0x2ff041 <cbelta_+0xee7>
+  2ff025: d8 44 24 24                  	fadds	0x24(%esp)
+  2ff029: d8 64 24 3c                  	fsubs	0x3c(%esp)
+  2ff02d: d9 5c 24 24                  	fstps	0x24(%esp)
+  2ff031: 8d 44 24 24                  	leal	0x24(%esp), %eax
+  2ff035: 50                           	pushl	%eax
+  2ff036: e8 4d c2 d4 ff               	calll	0x4b288 <.plt+0x6dc0>
+  2ff03b: 59                           	popl	%ecx
+  2ff03c: 83 c6 01                     	addl	$0x1, %esi
+  2ff03f: eb 1b                        	jmp	0x2ff05c <cbelta_+0xf02>
+  2ff041: dd d8                        	fstp	%st(0)
+  2ff043: 8d 83 4c ec ff ff            	leal	-0x13b4(%ebx), %eax
+  2ff049: d9 00                        	flds	(%eax)
+  2ff04b: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2ff051: 8b 10                        	movl	(%eax), %edx
+  2ff053: d9 9a 84 01 00 00            	fstps	0x184(%edx)
+  2ff059: 83 c6 01                     	addl	$0x1, %esi
+  2ff05c: 83 fe 04                     	cmpl	$0x4, %esi
+  2ff05f: 0f 8c ee fe ff ff            	jl	0x2fef53 <cbelta_+0xdf9>
+  2ff065: 8d 54 24 1c                  	leal	0x1c(%esp), %edx
+  2ff069: 8d 44 24 18                  	leal	0x18(%esp), %eax
+  2ff06d: 50                           	pushl	%eax
+  2ff06e: 52                           	pushl	%edx
+  2ff06f: e8 44 a2 d4 ff               	calll	0x492b8 <.plt+0x4df0>
+  2ff074: 83 c4 08                     	addl	$0x8, %esp
+  2ff077: 8b 44 24 1c                  	movl	0x1c(%esp), %eax
+  2ff07b: 85 c0                        	testl	%eax, %eax
+  2ff07d: 0f 84 7b f2 ff ff            	je	0x2fe2fe <cbelta_+0x1a4>
+  2ff083: e8 50 f3 d4 ff               	calll	0x4e3d8 <.plt+0x9f10>
+  2ff088: 8d 93 4c ec ff ff            	leal	-0x13b4(%ebx), %edx
+  2ff08e: 8d 83 44 31 00 00            	leal	0x3144(%ebx), %eax
+  2ff094: 8d bb e8 ec ff ff            	leal	-0x1318(%ebx), %edi
+  2ff09a: 8d b3 8c 55 cb ff            	leal	-0x34aa74(%ebx), %esi
+  2ff0a0: 8b 08                        	movl	(%eax), %ecx
+  2ff0a2: d9 02                        	flds	(%edx)
+  2ff0a4: d9 99 84 01 00 00            	fstps	0x184(%ecx)
+  2ff0aa: 8d 83 e4 ec ff ff            	leal	-0x131c(%ebx), %eax
+  2ff0b0: 6a 2e                        	pushl	$0x2e
+  2ff0b2: 56                           	pushl	%esi
+  2ff0b3: 57                           	pushl	%edi
+  2ff0b4: 50                           	pushl	%eax
+  2ff0b5: e8 1e a3 d4 ff               	calll	0x493d8 <.plt+0x4f10>
+  2ff0ba: 83 c4 10                     	addl	$0x10, %esp
+  2ff0bd: e9 3c f2 ff ff               	jmp	0x2fe2fe <cbelta_+0x1a4>
+  2ff0c2: 8d 83 08 34 00 00            	leal	0x3408(%ebx), %eax
+  2ff0c8: 8b 10                        	movl	(%eax), %edx
+  2ff0ca: c7 42 04 02 00 00 00         	movl	$0x2, 0x4(%edx)
+  2ff0d1: e9 32 f1 ff ff               	jmp	0x2fe208 <cbelta_+0xae>
+  2ff0d6: dd d8                        	fstp	%st(0)
+  2ff0d8: e9 a9 f4 ff ff               	jmp	0x2fe586 <cbelta_+0x42c>
+  2ff0dd: dd d8                        	fstp	%st(0)
+  2ff0df: e9 89 f6 ff ff               	jmp	0x2fe76d <cbelta_+0x613>
+  2ff0e4: dd d8                        	fstp	%st(0)
+  2ff0e6: e9 82 f6 ff ff               	jmp	0x2fe76d <cbelta_+0x613>
+  2ff0eb: 90                           	nop

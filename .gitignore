@@ -1,0 +1,33 @@
+# Build trees
+build/
+build-wasm/
+*.o
+*.a
+cc.err
+
+# Generated WebAssembly artifacts (produced by the build, copied into web/)
+web/scap_app.js
+web/scap_app.wasm
+web/scap_app.wasm.map
+
+# Release/distribution archives
+*.zip
+
+# Oracle run outputs and traces (regenerate with oracle/run_oracle.sh)
+oracle/run/
+oracle/*32
+oracle/*32.so
+
+# Third-party Airbus material: proprietary performance data, the original
+# OCTOPUS binaries under reverse engineering, and vendor documentation.
+# Kept on disk, deliberately untracked (large and not ours to redistribute).
+Data/
+SCAP_LINUX+WIN/
+*.pdf
+
+# Python
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

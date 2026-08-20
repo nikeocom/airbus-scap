@@ -1,0 +1,37 @@
+
+SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so:	file format elf32-i386
+
+Disassembly of section .text:
+
+002f5e92 <fcswta_>:
+  2f5e92: 56                           	push	esi
+  2f5e93: 83 ec 08                     	sub	esp, 0x8
+  2f5e96: 8b 74 24 10                  	mov	esi, dword ptr [esp + 0x10]
+  2f5e9a: 89 5c 24 04                  	mov	dword ptr [esp + 0x4], ebx
+  2f5e9e: e8 00 00 00 00               	call	0x2f5ea3 <fcswta_+0x11>
+  2f5ea3: 5b                           	pop	ebx
+  2f5ea4: 81 c3 7d 62 3e 00            	add	ebx, 0x3e627d
+  2f5eaa: 8d 83 78 33 00 00            	lea	eax, [ebx + 0x3378]
+  2f5eb0: 8b 10                        	mov	edx, dword ptr [eax]
+  2f5eb2: 83 c2 18                     	add	edx, 0x18
+  2f5eb5: 52                           	push	edx
+  2f5eb6: e8 0d 02 d5 ff               	call	0x460c8 <.plt+0x1c00> ; setcai_
+  2f5ebb: 8d 83 e0 e6 ff ff            	lea	eax, [ebx - 0x1920]
+  2f5ec1: 50                           	push	eax
+  2f5ec2: e8 91 85 d5 ff               	call	0x4e458 <.plt+0x9f90> ; setppe_
+  2f5ec7: 8d 83 dc e6 ff ff            	lea	eax, [ebx - 0x1924]
+  2f5ecd: 50                           	push	eax
+  2f5ece: e8 e5 24 d5 ff               	call	0x483b8 <.plt+0x3ef0> ; seoppe_
+  2f5ed3: 56                           	push	esi
+  2f5ed4: e8 0f 4e d5 ff               	call	0x4ace8 <.plt+0x6820> ; setwai_
+  2f5ed9: 83 c4 10                     	add	esp, 0x10
+  2f5edc: e8 e7 53 d5 ff               	call	0x4b2c8 <.plt+0x6e00> ; calvmo_
+  2f5ee1: 8d 04 24                     	lea	eax, [esp]
+  2f5ee4: 50                           	push	eax
+  2f5ee5: e8 ee 87 d5 ff               	call	0x4e6d8 <.plt+0xa210> ; gecsta_
+  2f5eea: d9 44 24 04                  	fld	dword ptr [esp + 0x4]
+  2f5eee: 8b 5c 24 08                  	mov	ebx, dword ptr [esp + 0x8]
+  2f5ef2: 83 c4 0c                     	add	esp, 0xc
+  2f5ef5: 5e                           	pop	esi
+  2f5ef6: c3                           	ret
+  2f5ef7: 90                           	nop

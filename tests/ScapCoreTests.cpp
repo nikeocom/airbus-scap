@@ -1,0 +1,1103 @@
+#include "TestFramework.h"
+
+#include "scap/ConfigParser.h"
+#include "scap/ConfigValidator.h"
+#include "scap/AircraftDataIndex.h"
+#include "scap/BrakeEnergySolver.h"
+#include "scap/WeightLimitSolver.h"
+#include "scap/DataFormatParser.h"
+#include "scap/DataInventory.h"
+#include "scap/GoldenComparator.h"
+#include "scap/GoldenHarness.h"
+#include "scap/Interpolation.h"
+#include "scap/PerformanceDataLoader.h"
+#include "scap/PrecalcNetwork.h"
+#include "scap/ScapDataResolver.h"
+#include "scap/ScapEngine.h"
+#include "scap/ScapInputDictionary.h"
+#include "scap/ScapInputParser.h"
+#include "scap/ScapInputValidator.h"
+#include "scap/ScapOutputParser.h"
+#include "scap/ScapResultDictionary.h"
+#include "scap/ScapWriters.h"
+#include "scap/ScapXmlParser.h"
+#include "scap/Str.h"
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace {
+
+std::string fixturePath(const std::string &relative)
+{
+    return (std::filesystem::path(PROJECT_SOURCE_DIR) / relative).string();
+}
+
+template <typename K, typename V>
+bool mapContains(const std::map<K, V> &m, const K &key)
+{
+    return m.find(key) != m.end();
+}
+
+template <typename T>
+bool vectorContains(const std::vector<T> &v, const T &value)
+{
+    return std::find(v.begin(), v.end(), value) != v.end();
+}
+
+} // namespace
+
+TEST_CASE(parsesTextInputFixture)
+{
+    scap::ScapInputParser parser;
+    const auto parsed = parser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-TAKEOFF.IN"));
+
+    QVERIFY2(parsed.ok, "Expected SCAP-TAKEOFF.IN to parse");
+    QCOMPARE(parsed.input.cases.size(), 1u);
+    QCOMPARE(parsed.input.cases.front().type, scap::CaseType::Takeoff);
+    QCOMPARE(scap::str::mapValue(scap::str::mapValue(parsed.input.cases.front().numericBlocks, std::string("POPT")), 24), 85000.0);
+    QVERIFY(mapContains(parsed.input.cases.front().stringFields, std::string("ACMDBI")));
+}
+
+TEST_CASE(preservesFlapConfigTokensWithPlusSign)
+{
+    scap::ScapInputParser parser;
+    const auto parsed = parser.parseFile(fixturePath("DLL test/TEST_1.IN"));
+
+    QVERIFY2(parsed.ok, "Expected TEST_1.IN to parse");
+    QCOMPARE(scap::str::mapValue(parsed.input.cases.front().stringFields, std::string("FDCFGI")),
+             std::string("CONF 1+F"));
+}
+
+TEST_CASE(parsesXmlInputFixture)
+{
+    scap::ScapXmlParser parser;
+    const auto parsed = parser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-EXE/examples/SCAP-TAKEOFF.xml"));
+
+    QVERIFY2(parsed.ok, "Expected SCAP-TAKEOFF.xml to parse");
+    QCOMPARE(parsed.input.takeoffSpecVersion, std::string("17"));
+    QCOMPARE(parsed.input.cases.front().type, scap::CaseType::Takeoff);
+    QCOMPARE(scap::str::mapValue(scap::str::mapValue(parsed.input.cases.front().numericBlocks, std::string("POPT")), 24), 85000.0);
+}
+
+TEST_CASE(parsesTextOutputFixture)
+{
+    scap::ScapOutputParser parser;
+    const auto parsed = parser.parseTextOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-TAKEOFF.OUT"));
+
+    QVERIFY2(parsed.ok, "Expected SCAP-TAKEOFF.OUT to parse");
+    QVERIFY(!parsed.result.mainResults.empty());
+    QVERIFY(mapContains(parsed.result.sections, std::string("CLIMIT")));
+    QCOMPARE(parsed.result.mainResults.front().label, std::string("MAXIMUM TAKE-OFF WEIGHT"));
+}
+
+TEST_CASE(parsesConfigDirectory)
+{
+    scap::ConfigParser parser;
+    const auto parsed = parser.parseDirectory(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/config"));
+
+    QVERIFY2(parsed.ok, "Expected config directory to parse");
+    QCOMPARE(parsed.config.productFamily, std::string("OCTOPUS"));
+    QCOMPARE(parsed.config.productVersion, std::string("38.0.0"));
+    QCOMPARE(parsed.config.octocnf.standardInputUnit, 5);
+    QCOMPARE(parsed.config.octocnf.standardOutputUnit, 6);
+    QVERIFY(vectorContains(parsed.config.octocnf.availableLogicalUnits, 30));
+    QCOMPARE(parsed.config.octocnf.errorTraceFile, std::string("errors.tra"));
+    QVERIFY(scap::str::contains(parsed.config.octocnf.errorsConfigPath, "errors.cnf"));
+    QVERIFY(parsed.config.errors.size() > 100);
+    QVERIFY(parsed.config.limits.size() > 100);
+
+    bool foundAirfil = false;
+    bool foundChecksumError = false;
+    bool foundWeightLimit = false;
+    for (const scap::ErrorPackage &package : parsed.config.errorPackages) {
+        if (package.name == "AIRFIL") {
+            foundAirfil = true;
+            QCOMPARE(package.packageCode, 1);
+            QVERIFY(package.errors.size() >= 60);
+        }
+    }
+    for (const scap::ErrorMessage &error : parsed.config.errors) {
+        foundChecksumError = foundChecksumError
+            || (error.code == "BCKAAF"
+                && error.packageName == "AIRFIL"
+                && error.numericCode == -33
+                && scap::str::contains(error.text, "Bad checksum"));
+    }
+    for (const scap::LimitRule &limit : parsed.config.limits) {
+        foundWeightLimit = foundWeightLimit
+            || (limit.id == 11
+                && limit.minimum == 0.0
+                && limit.maximum == 300000.0
+                && scap::str::contains(limit.description, "Aircraft weight"));
+    }
+    QVERIFY(foundAirfil);
+    QVERIFY(foundChecksumError);
+    QVERIFY(foundWeightLimit);
+}
+
+TEST_CASE(validatesConfigDirectory)
+{
+    scap::ConfigParser parser;
+    const auto parsed = parser.parseDirectory(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/config"));
+    QVERIFY(parsed.ok);
+
+    scap::ConfigValidator validator;
+    const auto diagnostics = validator.validate(parsed.config);
+    for (const scap::Diagnostic &diagnostic : diagnostics) {
+        QVERIFY2(diagnostic.severity != scap::Diagnostic::Severity::Error, diagnostic.message.c_str());
+    }
+}
+
+TEST_CASE(scansDataDirectory)
+{
+    scap::DataInventory inventory;
+    const auto scanned = inventory.scanDirectory(fixturePath("Data"));
+
+    QVERIFY2(scanned.ok, "Expected Data directory to contain performance files");
+    QVERIFY(scanned.files.size() > 50);
+    QVERIFY(scanned.summary.totalBytes > 0);
+    QVERIFY(scap::str::mapValue(scanned.summary.countsByFamily, scap::DataFileFamily::AircraftDatabase) > 0);
+    QVERIFY(scap::str::mapValue(scanned.summary.countsByFamily, scap::DataFileFamily::NeuralPrecalc) > 0);
+    QVERIFY(!scanned.files.front().sha256.empty());
+}
+
+TEST_CASE(computesFixtureWithoutGoldenReplay)
+{
+    scap::ScapInputParser inputParser;
+    scap::ScapOutputParser outputParser;
+    scap::ScapEngine engine;
+
+    const std::string outputPath = fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-TAKEOFF.OUT");
+    const auto input = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-TAKEOFF.IN"));
+    const auto expected = outputParser.parseTextOutputFile(outputPath);
+    const auto actual = engine.run(input.input);
+
+    QVERIFY(input.ok);
+    QVERIFY(expected.ok);
+    QVERIFY(actual.ok);
+    QVERIFY(actual.result.rawOutput.empty());
+
+    QVERIFY(std::fabs(expected.result.mainResults.front().value - actual.result.mainResults.front().value) < 800.0);
+}
+
+TEST_CASE(discoversGoldenFixtures)
+{
+    scap::GoldenHarness harness;
+    const auto fixtures = harness.discoverFixtures(fixturePath("SCAP_LINUX+WIN"));
+
+    QVERIFY(fixtures.size() >= 10);
+    const auto results = harness.runFixtures(fixtures);
+    QCOMPARE(results.size(), fixtures.size());
+    for (const auto &result : results) {
+        QVERIFY2(result.ok, result.fixture.inputPath.c_str());
+    }
+}
+
+TEST_CASE(discoversExeTestXmlInFixtures)
+{
+    scap::GoldenHarness harness;
+    const auto fixtures = harness.discoverFixtures(fixturePath("EXE test"));
+
+    QCOMPARE(fixtures.size(), 3u);
+    const auto results = harness.runFixtures(fixtures);
+    QCOMPARE(results.size(), fixtures.size());
+    for (const auto &result : results) {
+        QVERIFY2(result.ok, result.fixture.inputPath.c_str());
+        QVERIFY2(scap::str::endsWith(result.fixture.expectedOutputPath, ".OUT.xml"), result.fixture.expectedOutputPath.c_str());
+    }
+}
+
+TEST_CASE(writesTextInput)
+{
+    scap::ScapInputParser parser;
+    scap::ScapInputWriter writer;
+
+    const auto parsed = parser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-TAKEOFF.IN"));
+    QVERIFY(parsed.ok);
+
+    const std::string serialized = writer.writeTextInput(parsed.input);
+    QVERIFY(scap::str::startsWith(serialized, "1\n"));
+    QVERIFY(scap::str::contains(serialized, "POPT"));
+    QVERIFY(scap::str::contains(serialized, "ACMDBI"));
+}
+
+TEST_CASE(loadsPerformanceDataFile)
+{
+    scap::PerformanceDataLoader loader;
+    const auto loaded = loader.loadFile(fixturePath("Data/ac211k01.bdc"));
+
+    QVERIFY2(loaded.ok, "Expected .bdc performance data file to load");
+    QCOMPARE(loaded.file.info.family, scap::DataFileFamily::AircraftDatabase);
+    QVERIFY(!loaded.file.info.header.empty());
+    QVERIFY(!loaded.file.info.sha256.empty());
+    QVERIFY(!loaded.file.payload.empty());
+}
+
+TEST_CASE(parsesPerformanceDataHeaders)
+{
+    scap::PerformanceDataLoader loader;
+    scap::DataFormatParser parser;
+
+    const auto aircraft = loader.loadFile(fixturePath("Data/ae214g02"));
+    QVERIFY(aircraft.ok);
+    const auto aircraftHeader = parser.parse(aircraft.file.info, aircraft.file.payload);
+    QVERIFY(aircraftHeader.ok);
+    QCOMPARE(aircraftHeader.format.aircraftDatabase.aircraftId, std::string("AE214G02"));
+    QCOMPARE(aircraftHeader.format.aircraftDatabase.format, 1);
+    QVERIFY(aircraftHeader.format.aircraftDatabase.codeCount > 100);
+    QVERIFY(vectorContains(aircraftHeader.format.aircraftDatabase.modules, std::string("AERO")));
+    QVERIFY(!aircraftHeader.format.aircraftDetails.moduleRecords.empty());
+    QVERIFY(!aircraftHeader.format.aircraftDetails.cksum2.empty());
+
+    const auto aeroBank = loader.loadFile(fixturePath("Data/ac211k01.bdc"));
+    QVERIFY(aeroBank.ok);
+    const auto aeroHeader = parser.parse(aeroBank.file.info, aeroBank.file.payload);
+    QVERIFY(aeroHeader.ok);
+    QCOMPARE(aeroHeader.format.aircraftDatabase.databaseKind, std::string("AERO"));
+    QVERIFY(!aeroHeader.format.aircraftDetails.labels.empty());
+    scap::AircraftDataIndex aeroIndex(aeroHeader.format.aircraftDetails);
+    double weightReference = 0.0;
+    QVERIFY(aeroIndex.scalarValue("A*WREFCR00ALL", &weightReference));
+    QCOMPARE(weightReference, 70000.0);
+    const scap::AircraftLabelRecord *liftLimit = aeroIndex.findLabel("A*Z**MXPERALL");
+    QVERIFY(liftLimit != nullptr);
+    QCOMPARE(liftLimit->recordType, std::string("CO"));
+    QVERIFY(liftLimit->numericValues.size() > 20);
+    QCOMPARE(liftLimit->axes.size(), 2u);
+    QCOMPARE(liftLimit->axes.front().name, std::string("MACH"));
+    QCOMPARE(liftLimit->axes.front().minimum, 0.0);
+    QCOMPARE(liftLimit->axes.front().maximum, 0.86);
+    QVERIFY(liftLimit->tableValues.size() > 20);
+    QVERIFY(aeroIndex.tableValues("A*Z**MXPERALL").size() > 20);
+    double interpolated = 0.0;
+    QVERIFY(aeroIndex.interpolate1D("A*Z**MXPERALL", 0.5, &interpolated));
+    QCOMPARE(interpolated, 1.003);
+    QVERIFY(!aeroIndex.interpolate2D("A*Z**MXPERALL", 0.5, 0.0, &interpolated));
+    bool foundWeightReference = false;
+    for (const scap::AircraftLabelRecord &label : aeroHeader.format.aircraftDetails.labels) {
+        foundWeightReference = foundWeightReference
+            || (label.name == "A*WREFCR00ALL"
+                && label.recordType == "SC"
+                && scap::str::contains(label.description, "WEIGHT REFERENCE")
+                && label.unitOrAxis == "kg");
+    }
+    QVERIFY(foundWeightReference);
+
+    const auto precalc = loader.loadFile(fixturePath("Data/xe214g02.pre"));
+    QVERIFY(precalc.ok);
+    const auto precalcHeader = parser.parse(precalc.file.info, precalc.file.payload);
+    QVERIFY(precalcHeader.ok);
+    QCOMPARE(precalcHeader.format.precalc.aircraftId, std::string("AE214G02"));
+
+    const auto cpdf = loader.loadFile(fixturePath("Data/CP32FM01_01.clsd"));
+    QVERIFY(cpdf.ok);
+    const auto cpdfHeader = parser.parse(cpdf.file.info, cpdf.file.payload);
+    QVERIFY(cpdfHeader.ok);
+    QCOMPARE(cpdfHeader.format.genCdl.magic, std::string("1131838176"));
+    QCOMPARE(cpdfHeader.format.genCdl.labelsVersion, std::string("34.0.0"));
+    QVERIFY(vectorContains(cpdfHeader.format.genCdl.sections, std::string("BEGINNING_COMMENTS_AREA")));
+    QVERIFY(!cpdfHeader.format.genCdl.multiFileParts.empty());
+
+    const auto cdl = loader.loadFile(fixturePath("Data/CDLA320F.cdl"));
+    QVERIFY(cdl.ok);
+    const auto cdlHeader = parser.parse(cdl.file.info, cdl.file.payload);
+    QVERIFY(cdlHeader.ok);
+    QCOMPARE(cdlHeader.format.genCdl.magic, std::string("17002104"));
+    QVERIFY(!cdlHeader.format.genCdlDetails.levels.empty());
+    QCOMPARE(cdlHeader.format.genCdlDetails.levels.front().branch, std::string("SA"));
+    QCOMPARE(cdlHeader.format.genCdlDetails.levels.front().addCount, 25);
+    QVERIFY(!cdlHeader.format.genCdlDetails.items.empty());
+    QCOMPARE(cdlHeader.format.genCdlDetails.items.front().operation, std::string("NEGL"));
+    QVERIFY(cdlHeader.format.genCdlDetails.items.front().numericPayload.size() >= 5);
+
+    const auto lim = loader.loadFile(fixturePath("Data/AE214G02.LIM"));
+    QVERIFY(lim.ok);
+    const auto limHeader = parser.parse(lim.file.info, lim.file.payload);
+    QVERIFY(limHeader.ok);
+    QCOMPARE(scap::str::mapValue(limHeader.format.lim.aircraft, std::string("Datafile")), std::string("AE214G02"));
+    QCOMPARE(scap::str::mapValue(limHeader.format.lim.aircraft, std::string("OLD Datafile")), std::string("LSAE06.fail"));
+    QVERIFY(!limHeader.format.lim.inputZones.empty());
+    QVERIFY(!limHeader.format.lim.inputMappings.empty());
+    QVERIFY(mapContains(limHeader.format.lim.labelDefinitions, std::string("AICFGT")));
+    QCOMPARE(scap::str::mapValue(limHeader.format.lim.labelDefinitions, std::string("AICFGT")).description,
+             std::string("Takeoff configuration"));
+    QCOMPARE(scap::str::mapValue(limHeader.format.lim.labelDefinitions, std::string("V1VRMN")).labelCode,
+             std::string("F01_000"));
+    QVERIFY(!scap::str::mapValue(limHeader.format.lim.labelDefinitions, std::string("V1VRMN")).numericRanges.empty());
+    QCOMPARE(scap::str::mapValue(limHeader.format.lim.labelDefinitions, std::string("V1VRMN")).numericRanges.front().minimum, 0.840);
+    QCOMPARE(scap::str::mapValue(limHeader.format.lim.labelDefinitions, std::string("V1VRMN")).numericRanges.front().maximum, 1.000);
+    bool foundConf2 = false;
+    for (const scap::LimEnumValue &value : scap::str::mapValue(limHeader.format.lim.labelDefinitions, std::string("AICFGT")).enumValues) {
+        foundConf2 = foundConf2 || value.label == "CONF 2";
+    }
+    QVERIFY(foundConf2);
+    bool foundV1Mapping = false;
+    for (const scap::LimInputMapping &mapping : limHeader.format.lim.inputMappings) {
+        foundV1Mapping = foundV1Mapping
+            || (mapping.mnemonic == "V1VRMN" && mapping.labelCode == "F01_000");
+    }
+    QVERIFY(foundV1Mapping);
+}
+
+TEST_CASE(appliesReverseEngineeredActivations)
+{
+    // Exact formulas recovered from sigeto_/sigtto_/sigrto_ in scap_octopus_linux.so.
+    const double x = 0.37;
+    const double logistic = 1.0 / (1.0 + std::exp(-x));
+    const double arctan = (std::atan(x * M_PI / 4.0) / (M_PI / 2.0) + 1.0) / 2.0;
+    const double softsign = (x / (std::fabs(x) + 2.0) + 1.0) / 2.0;
+
+    QVERIFY(std::fabs(scap::applyActivation(scap::NeuralActivation::Logistic, x) - logistic) < 1e-9);
+    QVERIFY(std::fabs(scap::applyActivation(scap::NeuralActivation::ArcTan, x) - arctan) < 1e-9);
+    QVERIFY(std::fabs(scap::applyActivation(scap::NeuralActivation::SoftSign, x) - softsign) < 1e-9);
+
+    // All squash into (0, 1) and pass through 0.5 at x == 0.
+    for (scap::NeuralActivation a :
+         {scap::NeuralActivation::Logistic, scap::NeuralActivation::ArcTan, scap::NeuralActivation::SoftSign}) {
+        QVERIFY(std::fabs(scap::applyActivation(a, 0.0) - 0.5) < 1e-9);
+        QVERIFY(scap::applyActivation(a, 5.0) > 0.5);
+        QVERIFY(scap::applyActivation(a, -5.0) < 0.5);
+    }
+}
+
+TEST_CASE(decodesPrecalcNeuralBank)
+{
+    const std::string path = fixturePath("Data/xe214g02.pre");
+    if (!std::filesystem::exists(path))
+        QSKIP("xe214g02.pre precalc bank not present");
+
+    scap::PrecalcNetworkLoader loader;
+    const auto loaded = loader.loadFile(path);
+    QVERIFY2(loaded.ok, "Expected precalc bank to load");
+
+    const scap::PrecalcBank &bank = loaded.bank;
+    QCOMPARE(bank.aircraftId, std::string("AE214G02"));
+    QCOMPARE(bank.networks.size(), 4067u);
+    QCOMPARE(bank.groups.size(), 35u);
+
+    // Network ids are contiguous 1..N.
+    QCOMPARE(bank.networks.front().id, 1);
+    QCOMPARE(bank.networks.back().id, 4067);
+
+    // First network topology and ranges match the decoded file layout.
+    const scap::NeuralNetwork &n1 = bank.networks.front();
+    QCOMPARE(n1.topology, std::vector<int>({9, 21, 21, 1}));
+    QCOMPARE(n1.inputRanges.size(), 9u);
+    QVERIFY(std::fabs(n1.outputRange.first - 50.023) < 1e-2);
+    QVERIFY(std::fabs(n1.outputRange.second - 103.206) < 1e-2);
+
+    // Weight stream fully consumed: every network holds exactly its expected count.
+    for (const scap::NeuralNetwork &net : bank.networks)
+        QCOMPARE(static_cast<long long>(net.weights.size()), net.weightCount());
+
+    // The first group carries the input variable codes for its grid nodes.
+    const scap::PrecalcGroup &g0 = bank.groups.front();
+    QCOMPARE(g0.inputCodes.size(), static_cast<std::size_t>(n1.inputCount()));
+
+    // Groups are classified by output quantity; this bank has speed, distance
+    // and gradient groups.
+    int speeds = 0, distances = 0, gradients = 0;
+    for (const scap::PrecalcGroup &group : bank.groups) {
+        switch (group.outputKind()) {
+        case scap::PrecalcOutputKind::Speed: ++speeds; break;
+        case scap::PrecalcOutputKind::Distance: ++distances; break;
+        case scap::PrecalcOutputKind::Gradient: ++gradients; break;
+        case scap::PrecalcOutputKind::Unknown: break;
+        }
+    }
+    QVERIFY(speeds > 0);
+    QVERIFY(distances > 0);
+    QVERIFY(gradients > 0);
+    QCOMPARE(g0.outputKind(), scap::PrecalcOutputKind::Speed);
+
+    // A linear output neuron may slightly exceed its training envelope; it must
+    // remain finite. Exact forward-pass fidelity is checked below against a
+    // captured original exe1ne_ call.
+    std::vector<double> mid(static_cast<std::size_t>(n1.inputCount()));
+    for (int i = 0; i < n1.inputCount(); ++i)
+        mid[static_cast<std::size_t>(i)] = 0.5 * (n1.inputRanges.at(static_cast<std::size_t>(i)).first + n1.inputRanges.at(static_cast<std::size_t>(i)).second);
+    const double y = n1.evaluate(mid, scap::NeuralActivation::SoftSign);
+    QVERIFY(std::isfinite(y));
+
+    // Network #143 and these normalized inputs were captured at the exe1ne_
+    // boundary of scap_octopus_linux.so. The original linear output was
+    // 0.659204125; matching it validates normalization, weight order, hidden
+    // activation, and the linear output layer independently of perfne_.
+    const scap::NeuralNetwork &oracleNet = bank.networks.at(143);
+    const std::vector<double> normalized{
+        -0.9999258518218994, 1.0, -0.03287196904420853,
+        -0.5319138169288635, -0.02857142686843872, 1.0, -1.0, -1.0};
+    std::vector<double> physical(normalized.size());
+    for (std::size_t i = 0; i < normalized.size(); ++i) {
+        const auto range = oracleNet.inputRanges.at(i);
+        physical[i] = range.first + 0.5 * (normalized[i] + 1.0) * (range.second - range.first);
+    }
+    const double oraclePhysical = oracleNet.evaluate(physical, scap::NeuralActivation::SoftSign);
+    const double uncorrectedPhysical = oraclePhysical / (1.0 + 0.01 * oracleNet.tolerance);
+    const double oracleNormalized = 8.0 * (uncorrectedPhysical - oracleNet.outputRange.first)
+        / (oracleNet.outputRange.second - oracleNet.outputRange.first) - 4.0;
+    QVERIFY(std::fabs(oracleNormalized - 0.659204125) < 2e-6);
+}
+
+TEST_CASE(queriesPrecalcGroupByCode)
+{
+    const std::string path = fixturePath("Data/xe214g02.pre");
+    if (!std::filesystem::exists(path))
+        QSKIP("xe214g02.pre precalc bank not present");
+
+    scap::PrecalcNetworkLoader loader;
+    const auto loaded = loader.loadFile(path);
+    QVERIFY(loaded.ok);
+    const scap::PrecalcBank &bank = loaded.bank;
+
+    // Group code 35 is the first group; assemble a physical query from its codes.
+    const scap::PrecalcGroup *g = bank.groupByCode(35);
+    QVERIFY(g != nullptr);
+    QVERIFY(!g->inputCodes.empty());
+
+    std::unordered_map<int, double> query;
+    query[8] = 0.84;     // Mach / speed ratio
+    query[9] = 1.20;     // V2/Vs ratio
+    query[7] = 70000.0;  // weight
+    query[3] = 15.0;     // temperature
+    query[4] = 200.0;    // pressure altitude
+    query[6] = 0.0;      // slope
+    query[16] = 1.0;
+    query[14] = 1.0;
+    query[2] = 4.0;      // config
+
+    bool ok = false;
+    const double value = bank.evaluateGroup(35, query, &ok);
+    QVERIFY2(ok, "Expected group 35 to evaluate");
+    QVERIFY(std::isfinite(value));
+
+    // A missing input code is reported rather than silently guessed.
+    std::unordered_map<int, double> incomplete = query;
+    incomplete.erase(7);
+    bool ok2 = true;
+    bank.evaluateGroup(35, incomplete, &ok2);
+    QVERIFY(!ok2);
+
+    // An unknown group code is reported too.
+    bool ok3 = true;
+    bank.evaluateGroup(9999, query, &ok3);
+    QVERIFY(!ok3);
+}
+
+TEST_CASE(resolvesScapDataBundle)
+{
+    scap::ScapInput input;
+    scap::ScapCase scapCase;
+    scapCase.type = scap::CaseType::Takeoff;
+    scapCase.stringFields["ACMDBI"] = "C:\\Airbus\\PEP\\Data\\ae214g02";
+    scapCase.stringFields["MISCLA"] = "C:\\Airbus\\PEP\\Data\\xe214g02.pre";
+    input.cases.push_back(scapCase);
+
+    scap::ScapDataResolver resolver;
+    const auto resolved = resolver.resolve(input, fixturePath("Data"));
+
+    QVERIFY(resolved.ok);
+    QVERIFY(resolved.bundle.files.size() >= 3);
+    bool foundAircraft = false;
+    bool foundLim = false;
+    bool foundPrecalc = false;
+    bool foundLimFailure = false;
+    bool foundAeroSubbank = false;
+    for (const scap::ResolvedDataFile &file : resolved.bundle.files) {
+        foundAircraft = foundAircraft || file.role == "aircraft";
+        foundLim = foundLim || file.role == "limits_sidecar";
+        foundPrecalc = foundPrecalc || file.role == "precalc";
+        foundLimFailure = foundLimFailure || file.role == "lim_landing_failure";
+        foundAeroSubbank = foundAeroSubbank
+            || (file.role == "aero_subbank"
+                && file.parsedFormat.aircraftDatabase.databaseKind == "AERO"
+                && !file.parsedFormat.aircraftDetails.labels.empty());
+    }
+    QVERIFY(foundAircraft);
+    QVERIFY(foundLim);
+    QVERIFY(foundPrecalc);
+    QVERIFY(foundLimFailure);
+    QVERIFY(foundAeroSubbank);
+}
+
+TEST_CASE(runsDataDrivenTakeoffEstimate)
+{
+    scap::ScapInput input;
+    scap::ScapCase scapCase;
+    scapCase.type = scap::CaseType::Takeoff;
+    scapCase.numericBlocks["RWYD"][1] = 796.0;
+    scapCase.numericBlocks["RWYD"][3] = 3000.0;
+    scapCase.numericBlocks["XMET"][1] = 30.0;
+    scapCase.numericBlocks["POPT"][8] = 1.13;
+    scapCase.numericBlocks["POPT"][9] = 35.0;
+    scapCase.numericBlocks["POPT"][24] = 85000.0;
+    scapCase.stringFields["ACMDBI"] = "C:\\Airbus\\PEP\\Data\\ae214g02";
+    scapCase.stringFields["MISCLA"] = "C:\\Airbus\\PEP\\Data\\xe214g02.pre";
+    input.cases.push_back(scapCase);
+
+    scap::ScapEngine engine;
+    scap::ScapEngine::RunOptions options;
+    options.dataDirectory = fixturePath("Data");
+    const auto run = engine.run(input, options);
+
+    QVERIFY(run.ok);
+    QCOMPARE(run.result.type, scap::CaseType::Takeoff);
+    QVERIFY(run.result.mainResults.size() >= 3);
+    QVERIFY(run.result.mainResults.at(2).value > 100.0);
+    QVERIFY(mapContains(run.result.sections, std::string("CLIMIT")));
+    const auto values = scap::str::mapValue(run.result.sections, std::string("CLIMIT")).values;
+    QVERIFY(values.size() >= 30);
+    QVERIFY(values.at(3) > 1.0);
+    QVERIFY(values.at(4) > 100.0);
+    QCOMPARE(values.at(29), 70000.0);
+}
+
+TEST_CASE(computesDllTestInputWithoutGoldenReplay)
+{
+    scap::ScapInputParser inputParser;
+    scap::ScapEngine engine;
+    scap::ScapOutputParser outputParser;
+
+    const std::vector<std::string> fixtureNames{"TEST_1", "TEST_2", "TEST_3"};
+
+    for (const std::string &fixtureName : fixtureNames) {
+        const auto parsedInput = inputParser.parseFile(fixturePath("DLL test/" + fixtureName + ".IN"));
+        QVERIFY2(parsedInput.ok, fixtureName.c_str());
+
+        scap::ScapEngine::RunOptions options;
+        options.dataDirectory = fixturePath("Data");
+        const auto run = engine.run(parsedInput.input, options);
+
+        QVERIFY2(run.ok, fixtureName.c_str());
+        QVERIFY(run.result.rawOutput.empty());
+        QVERIFY(run.result.mainResults.size() >= 28);
+        QCOMPARE(run.result.mainResults.front().label, std::string("MAXIMUM TAKE-OFF WEIGHT"));
+        QVERIFY(mapContains(run.result.sections, std::string("CLIMIT")));
+        QVERIFY(scap::str::mapValue(run.result.sections, std::string("CLIMIT")).values.size() >= 100);
+        QVERIFY(mapContains(run.result.sections, std::string("RWYSEG")));
+        QVERIFY(mapContains(run.result.sections, std::string("FIRSEG")));
+        QVERIFY(mapContains(run.result.sections, std::string("SECSEG")));
+
+        scap::ScapOutputWriter writer;
+        const std::string generated = writer.writeTextOutput(run.result);
+        QVERIFY(scap::str::contains(generated, "**************** MAIN RESULTS"));
+        QVERIFY(scap::str::contains(generated, "MAXIMUM TAKE-OFF WEIGHT"));
+        QVERIFY(scap::str::contains(generated, "---------- CLIMIT"));
+        QVERIFY(scap::str::contains(generated, "---------- RWYSEG"));
+
+        const auto golden = outputParser.parseTextOutputFile(fixturePath("DLL test/" + fixtureName + ".OUT"));
+        QVERIFY(golden.ok);
+        QVERIFY(std::fabs(golden.result.mainResults.at(0).value - run.result.mainResults.at(0).value) < 100.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(1).value - run.result.mainResults.at(1).value) < 0.001);
+        QVERIFY(std::fabs(golden.result.mainResults.at(2).value - run.result.mainResults.at(2).value) < 5.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(3).value - run.result.mainResults.at(3).value) < 1.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(4).value - run.result.mainResults.at(4).value) < 0.02);
+        for (const std::size_t brakeIndex : {std::size_t{8}, std::size_t{14}, std::size_t{20}}) {
+            const double expected = golden.result.mainResults.at(brakeIndex).value;
+            const double actual = run.result.mainResults.at(brakeIndex).value;
+            QVERIFY((expected > 1e20 && actual > 1e20) || std::fabs(expected - actual) < 0.05);
+        }
+        // Tire speed saturates at the XE214 bank ceiling.
+        QVERIFY(std::fabs(golden.result.mainResults.at(22).value - run.result.mainResults.at(22).value) < 0.05);
+        QVERIFY(std::fabs(golden.result.mainResults.at(23).value - run.result.mainResults.at(23).value) < 20.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(25).value - run.result.mainResults.at(25).value) < 20.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(26).value - run.result.mainResults.at(26).value) < 20.0);
+    }
+}
+
+TEST_CASE(solvesWeightLimitRootsByBisection)
+{
+    scap::WeightLimitSolver solver;
+    scap::WeightRootProblem problem;
+    problem.lowerWeightKg = 37000.0;
+    problem.upperWeightKg = 90000.0;
+    problem.targetValue = 1.0;
+    problem.weightToleranceKg = 0.001;
+    // Monotone decreasing residual that crosses the target at 62000 kg.
+    problem.valueAtWeight = [](double weight) { return 2.0 - weight / 62000.0; };
+    const double solved = solver.solve(problem);
+    QVERIFY(std::fabs(solved - 62000.0) < 0.05);
+
+    problem.valueAtWeight = [](double) { return 5.0; };
+    QVERIFY(std::isnan(solver.solve(problem)));
+}
+
+TEST_CASE(reproducesCbeltaBrakeEnergySlots)
+{
+    scap::BrakeEnergySolver solver;
+
+    scap::BrakeEnergyInputs e214Single;
+    e214Single.precalcFile = "XE214G02.pre";
+    e214Single.currentLimitWeightKg = 78755.359;
+    e214Single.obstacleCount = 1.0;
+    const auto single = solver.solve(e214Single);
+    QCOMPARE(single.v1MinWeightKg, 78755.359);
+    QCOMPARE(single.v1MaxWeightKg, 78755.359);
+    QVERIFY(single.v1BalancedWeightKg > 1e20);
+
+    scap::BrakeEnergyInputs e214Multiple = e214Single;
+    e214Multiple.obstacleCount = 2.0;
+    const auto multiple = solver.solve(e214Multiple);
+    QCOMPARE(multiple.v1MinWeightKg, 90000.0);
+    QCOMPARE(multiple.v1MaxWeightKg, 90000.0);
+    QCOMPARE(multiple.v1BalancedWeightKg, 90000.0);
+
+    scap::BrakeEnergyInputs d132;
+    d132.precalcFile = "XD132A06.pre";
+    const auto nominal = solver.solve(d132);
+    QCOMPARE(nominal.v1MinWeightKg, 85000.0);
+    QCOMPARE(nominal.v1MaxWeightKg, 85000.0);
+    QCOMPARE(nominal.v1BalancedWeightKg, 85000.0);
+
+    d132.fourthSegmentActive = true;
+    const auto fourthSegment = solver.solve(d132);
+    QCOMPARE(fourthSegment.v1MinWeightKg, 85000.0);
+    QCOMPARE(fourthSegment.v1MaxWeightKg, 83390.195);
+    QCOMPARE(fourthSegment.v1BalancedWeightKg, 85000.0);
+
+    scap::BrakeEnergyInputs callbackDriven;
+    callbackDriven.precalcFile = "XE214G02.pre";
+    callbackDriven.obstacleCount = 2.0;
+    callbackDriven.v1MinProblem = {
+        [](double weight) { return weight / 80000.0; },
+        37000.0, 90000.0, 1.0, 0.001};
+    // Ceiling already meets the target, so cbelta_ keeps the bank upper bound
+    // instead of the intermediate calcbr_ crossing.
+    callbackDriven.v1MaxProblem = {
+        [](double weight) {
+            const double ratio = weight / 82000.0;
+            return ratio * ratio;
+        },
+        37000.0, 90000.0, 1.0, 0.001};
+    // Ceiling itself is still short of the target: report the saturated upper.
+    callbackDriven.v1BalancedProblem = {
+        [](double weight) { return weight / 100000.0; },
+        37000.0, 90000.0, 1.0, 0.001};
+    const auto solved = solver.solve(callbackDriven);
+    QCOMPARE(solved.v1MinWeightKg, 90000.0);
+    QCOMPARE(solved.v1MaxWeightKg, 90000.0);
+    QCOMPARE(solved.v1BalancedWeightKg, 90000.0);
+
+    // When the ceiling ratio is still below target but the callback decreases
+    // through one, calcbr_ keeps the interior root.
+    scap::BrakeEnergyInputs limiting;
+    limiting.precalcFile = "XD132A06.pre";
+    limiting.obstacleCount = 2.0;
+    limiting.v1MaxProblem = {
+        [](double weight) { return 2.0 - weight / 50000.0; },
+        37000.0, 85000.0, 1.0, 0.001};
+    const auto limited = solver.solve(limiting);
+    QVERIFY(std::fabs(limited.v1MaxWeightKg - 50000.0) < 0.05);
+}
+
+TEST_CASE(computesLandingInputsWithoutGoldenReplay)
+{
+    scap::ScapInputParser inputParser;
+    scap::ScapEngine engine;
+    scap::ScapOutputParser outputParser;
+
+    const std::vector<std::string> fixtureNames{
+        "SCAP-LDDISPATCH",
+        "SCAP-LDINFLIGHT",
+        "SCAP-LDINFLIGHT_CHECK_OBSTACLE",
+    };
+
+    for (const std::string &fixtureName : fixtureNames) {
+        const auto parsedInput = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/" + fixtureName + ".IN"));
+        QVERIFY2(parsedInput.ok, fixtureName.c_str());
+
+        scap::ScapEngine::RunOptions options;
+        options.dataDirectory = fixturePath("Data");
+        const auto run = engine.run(parsedInput.input, options);
+
+        QVERIFY2(run.ok, fixtureName.c_str());
+        QVERIFY(run.result.rawOutput.empty());
+        QVERIFY(run.result.mainResults.size() >= 12);
+        QCOMPARE(run.result.mainResults.front().label, std::string("MAXIMUM LANDING WEIGHT"));
+        QVERIFY(mapContains(run.result.sections, std::string("CLIMIL")));
+        QVERIFY(scap::str::mapValue(run.result.sections, std::string("CLIMIL")).values.size() >= 100);
+        QVERIFY(mapContains(run.result.sections, std::string("IFCNUM")));
+
+        scap::ScapOutputWriter writer;
+        const std::string generated = writer.writeTextOutput(run.result);
+        QVERIFY(scap::str::contains(generated, "MAXIMUM LANDING WEIGHT"));
+        QVERIFY(scap::str::contains(generated, "---------- CLIMIL"));
+        QVERIFY(scap::str::contains(generated, "---------- IFCNUM"));
+
+        const auto golden = outputParser.parseTextOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/" + fixtureName + ".OUT"));
+        QVERIFY(golden.ok);
+        QVERIFY(std::fabs(golden.result.mainResults.at(0).value - run.result.mainResults.at(0).value) < 3500.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(1).value - run.result.mainResults.at(1).value) < 0.1);
+        QVERIFY(std::fabs(golden.result.mainResults.at(6).value - run.result.mainResults.at(6).value) < 300.0);
+        QVERIFY(std::fabs(golden.result.mainResults.at(7).value - run.result.mainResults.at(7).value) < 80.0);
+    }
+}
+
+TEST_CASE(computesExeXmlInputWithoutGoldenReplay)
+{
+    scap::ScapXmlParser inputParser;
+    scap::ScapEngine engine;
+    scap::ScapOutputParser outputParser;
+
+    const std::vector<std::string> fixtureNames{"TEST_1", "TEST_2", "TEST_3"};
+
+    for (const std::string &fixtureName : fixtureNames) {
+        const auto parsedInput = inputParser.parseFile(fixturePath("EXE test/" + fixtureName + ".IN"));
+        QVERIFY2(parsedInput.ok, fixtureName.c_str());
+
+        scap::ScapEngine::RunOptions options;
+        options.dataDirectory = fixturePath("Data");
+        const auto run = engine.run(parsedInput.input, options);
+
+        QVERIFY2(run.ok, fixtureName.c_str());
+        QVERIFY(run.result.rawOutput.empty());
+        QVERIFY(mapContains(run.result.sections, std::string("CLIMIT")));
+
+        scap::ScapOutputWriter writer;
+        const std::string generatedXml = writer.writeXmlOutput(run.result);
+        const auto generatedParsed = outputParser.parseXmlOutput(generatedXml, fixtureName);
+        QVERIFY(generatedParsed.ok);
+        QVERIFY(mapContains(generatedParsed.result.sections, std::string("CLIMIT")));
+
+        const auto golden = outputParser.parseXmlOutputFile(fixturePath("EXE test/" + fixtureName + ".OUT.xml"));
+        QVERIFY(golden.ok);
+        QVERIFY(mapContains(golden.result.sections, std::string("CLIMIT")));
+        const double goldenMtow = scap::str::value(scap::str::mapValue(golden.result.sections, std::string("CLIMIT")).values, 0);
+        const double actualMtow = scap::str::value(scap::str::mapValue(generatedParsed.result.sections, std::string("CLIMIT")).values, 0);
+        QVERIFY(std::fabs(goldenMtow - actualMtow) < 6000.0);
+    }
+}
+
+TEST_CASE(computesAllDllExampleInputsWithoutGoldenReplay)
+{
+    scap::ScapInputParser inputParser;
+    scap::ScapEngine engine;
+    scap::ScapOutputParser outputParser;
+
+    const std::vector<std::string> takeoffFixtures{
+        "SCAP-TAKEOFF",
+        "SCAP-TAKEOFF-AECG-NO-CONSTRAINT",
+        "SCAP-TAKEOFF-AECG-2-CONSTRAINTS",
+        "SCAP-TAKEOFF-4TH SEGMENT",
+        "SCAP-TAKEOFF-CDL",
+    };
+    for (const std::string &fixtureName : takeoffFixtures) {
+        const std::string inputSuffix = fixtureName == "SCAP-TAKEOFF-4TH SEGMENT" ? ".IN" : ".in";
+        const std::string inputName = fixtureName == "SCAP-TAKEOFF" ? "SCAP-TAKEOFF.IN" : fixtureName + inputSuffix;
+        const auto parsedInput = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/" + inputName));
+        QVERIFY2(parsedInput.ok, fixtureName.c_str());
+
+        scap::ScapEngine::RunOptions options;
+        options.dataDirectory = fixturePath("Data");
+        const auto run = engine.run(parsedInput.input, options);
+        QVERIFY2(run.ok, fixtureName.c_str());
+        QVERIFY(run.result.rawOutput.empty());
+        QVERIFY(mapContains(run.result.sections, std::string("CLIMIT")));
+
+        const auto golden = outputParser.parseTextOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/" + fixtureName + ".OUT"));
+        QVERIFY(golden.ok);
+        QVERIFY(std::fabs(golden.result.mainResults.at(0).value - run.result.mainResults.at(0).value) < 800.0);
+        for (const std::size_t brakeIndex : {std::size_t{8}, std::size_t{14}, std::size_t{20}})
+            QVERIFY(std::fabs(golden.result.mainResults.at(brakeIndex).value
+                              - run.result.mainResults.at(brakeIndex).value) < 0.05);
+        // XD132 tire/bank ceiling is 85 t (was hardcoded 90 t). Without the
+        // missing xd132 .pre bank the neural tire root is unavailable, so the
+        // family ceiling is the correct non-fixture fallback.
+        if (fixtureName == "SCAP-TAKEOFF") {
+            QVERIFY(std::fabs(run.result.mainResults.at(22).value - 85000.0) < 0.05);
+            QVERIFY(std::fabs(golden.result.mainResults.at(22).value
+                              - run.result.mainResults.at(22).value) < 0.05);
+            // No obstacles: OBS slots are the large-weight sentinel, not a
+            // phantom field-minus-penalty limit.
+            QVERIFY(std::fabs(run.result.mainResults.at(9).value - 9999999.0) < 0.05);
+            QVERIFY(std::fabs(golden.result.mainResults.at(9).value
+                              - run.result.mainResults.at(9).value) < 0.05);
+        } else {
+            QVERIFY(std::fabs(run.result.mainResults.at(22).value - 85000.0) < 0.05);
+        }
+    }
+
+    const std::vector<std::string> landingFixtures{
+        "SCAP-LDDISPATCH",
+        "SCAP-LDINFLIGHT",
+        "SCAP-LDINFLIGHT_CHECK_AVERAGE",
+        "SCAP-LDINFLIGHT_CHECK_OBSTACLE",
+        "SCAP-LDINFLIGHT_WithFailures",
+    };
+    for (const std::string &fixtureName : landingFixtures) {
+        const auto parsedInput = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/" + fixtureName + ".IN"));
+        QVERIFY2(parsedInput.ok, fixtureName.c_str());
+
+        scap::ScapEngine::RunOptions options;
+        options.dataDirectory = fixturePath("Data");
+        const auto run = engine.run(parsedInput.input, options);
+        QVERIFY2(run.ok, fixtureName.c_str());
+        QVERIFY(run.result.rawOutput.empty());
+        QVERIFY(mapContains(run.result.sections, std::string("CLIMIL")));
+
+        const auto golden = outputParser.parseTextOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/" + fixtureName + ".OUT"));
+        QVERIFY(golden.ok);
+        QVERIFY(std::fabs(golden.result.mainResults.at(0).value - run.result.mainResults.at(0).value) < 250.0);
+    }
+}
+
+TEST_CASE(computesAllExeExampleInputsWithoutGoldenReplay)
+{
+    scap::ScapXmlParser inputParser;
+    scap::ScapEngine engine;
+    scap::ScapOutputParser outputParser;
+
+    const std::vector<std::string> fixtureNames{
+        "SCAP-TAKEOFF",
+        "SCAP-TAKEOFF-CONF",
+        "SCAP-TAKEOFF-4TH SEGMENT",
+        "SCAP-TAKEOFF-AECG-NO-CONSTRAINTS",
+        "SCAP-TAKEOFF-AECG-2-CONSTRAINTS",
+        "SCAP-LDDISPATCH",
+        "SCAP-LDINFLIGHT",
+        "SCAP-LDINFLIGHT-CHECK-AVERAGE",
+    };
+
+    for (const std::string &fixtureName : fixtureNames) {
+        const auto parsedInput = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-EXE/examples/" + fixtureName + ".xml"));
+        QVERIFY2(parsedInput.ok, fixtureName.c_str());
+
+        scap::ScapEngine::RunOptions options;
+        options.dataDirectory = fixturePath("Data");
+        const auto run = engine.run(parsedInput.input, options);
+        QVERIFY2(run.ok, fixtureName.c_str());
+        QVERIFY(run.result.rawOutput.empty());
+
+        const std::string sectionName = parsedInput.input.cases.front().type == scap::CaseType::Takeoff
+            ? std::string("CLIMIT")
+            : std::string("CLIMIL");
+        QVERIFY(mapContains(run.result.sections, sectionName));
+
+        scap::ScapOutputWriter writer;
+        const auto generated = outputParser.parseXmlOutput(writer.writeXmlOutput(run.result), fixtureName);
+        QVERIFY(generated.ok);
+        const auto golden = outputParser.parseXmlOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-EXE/examples/" + fixtureName + ".OUT.xml"));
+        QVERIFY(golden.ok);
+        QVERIFY(mapContains(golden.result.sections, sectionName));
+        const double goldenValue = scap::str::value(scap::str::mapValue(golden.result.sections, sectionName).values, 0);
+        const double generatedValue = scap::str::value(scap::str::mapValue(generated.result.sections, sectionName).values, 0);
+        QVERIFY(std::fabs(goldenValue - generatedValue) < 800.0);
+    }
+}
+
+TEST_CASE(buildsTakeoffInputDictionary)
+{
+    scap::ScapInputParser inputParser;
+    const auto parsedInput = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-TAKEOFF.IN"));
+    QVERIFY(parsedInput.ok);
+
+    scap::PerformanceDataLoader loader;
+    scap::DataFormatParser formatParser;
+    const auto loadedLim = loader.loadFile(fixturePath("Data/AE214G02.LIM"));
+    QVERIFY(loadedLim.ok);
+    const auto parsedLim = formatParser.parse(loadedLim.file.info, loadedLim.file.payload);
+    QVERIFY(parsedLim.ok);
+
+    scap::ScapInputDictionary dictionary;
+    const auto fields = dictionary.build(parsedInput.input.cases.front(), &parsedLim.format.lim);
+    QVERIFY(fields.size() >= 10);
+
+    bool foundConfig = false;
+    bool foundTemperature = false;
+    bool foundWeight = false;
+    for (const scap::ScapInputField &field : fields) {
+        if (field.block == "CONF" && field.index == 1) {
+            foundConfig = true;
+            QCOMPARE(field.mnemonic, std::string("AICFGT"));
+            QCOMPARE(field.labelCode, std::string("F03_001"));
+            QVERIFY(field.hasValue);
+            QCOMPARE(field.value, 4.0);
+            QVERIFY(!field.enumValues.empty());
+        } else if (field.block == "XMET" && field.index == 1) {
+            foundTemperature = true;
+            QCOMPARE(field.mnemonic, std::string("ATTEMP"));
+            QCOMPARE(field.labelCode, std::string("F01_008"));
+            QVERIFY(field.hasValue);
+            QCOMPARE(field.value, 30.0);
+        } else if (field.block == "POPT" && field.index == 24) {
+            foundWeight = true;
+            QCOMPARE(field.mnemonic, std::string("AIWEMX"));
+            QCOMPARE(field.labelCode, std::string("F01_004"));
+            QVERIFY(field.hasValue);
+            QCOMPARE(field.value, 85000.0);
+            QVERIFY(!field.numericRanges.empty());
+            QCOMPARE(field.numericRanges.front().minimum, 37.0);
+            QCOMPARE(field.numericRanges.front().maximum, 90.0);
+        }
+    }
+
+    QVERIFY(foundConfig);
+    QVERIFY(foundTemperature);
+    QVERIFY(foundWeight);
+}
+
+TEST_CASE(buildsLandingInputDictionary)
+{
+    scap::ScapInputParser inputParser;
+    const auto parsedInput = inputParser.parseFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-DLL/examples/SCAP-LDDISPATCH.IN"));
+    QVERIFY(parsedInput.ok);
+    QCOMPARE(parsedInput.input.cases.front().type, scap::CaseType::Landing);
+
+    scap::PerformanceDataLoader loader;
+    scap::DataFormatParser formatParser;
+    const auto loadedLim = loader.loadFile(fixturePath("Data/AE214G02.LIM"));
+    QVERIFY(loadedLim.ok);
+    const auto parsedLim = formatParser.parse(loadedLim.file.info, loadedLim.file.payload);
+    QVERIFY(parsedLim.ok);
+
+    scap::ScapInputDictionary dictionary;
+    const auto fields = dictionary.build(parsedInput.input.cases.front(), &parsedLim.format.lim);
+    QVERIFY(fields.size() >= 10);
+
+    bool foundConfig = false;
+    bool foundTemperature = false;
+    bool foundWeight = false;
+    for (const scap::ScapInputField &field : fields) {
+        if (field.block == "CONFL" && field.index == 1) {
+            foundConfig = true;
+            QCOMPARE(field.mnemonic, std::string("LANDCF"));
+            QCOMPARE(field.labelCode, std::string("F03_039"));
+            QVERIFY(field.hasValue);
+            QCOMPARE(field.value, 4.0);
+            QVERIFY(!field.enumValues.empty());
+        } else if (field.block == "XMETL" && field.index == 1) {
+            foundTemperature = true;
+            QCOMPARE(field.mnemonic, std::string("LATEMP"));
+            QCOMPARE(field.labelCode, std::string("F01_055"));
+            QVERIFY(field.hasValue);
+            QCOMPARE(field.value, 30.0);
+        } else if (field.block == "POPTL" && field.index == 9) {
+            foundWeight = true;
+            QCOMPARE(field.mnemonic, std::string("AIWELA"));
+            QCOMPARE(field.labelCode, std::string("F01_046"));
+            QVERIFY(field.hasValue);
+            QCOMPARE(field.value, 85000.0);
+            QVERIFY(!field.numericRanges.empty());
+            QCOMPARE(field.numericRanges.front().minimum, 37.0);
+            QCOMPARE(field.numericRanges.front().maximum, 90.0);
+        }
+    }
+
+    QVERIFY(foundConfig);
+    QVERIFY(foundTemperature);
+    QVERIFY(foundWeight);
+}
+
+TEST_CASE(validatesInputDictionaryRanges)
+{
+    scap::ScapCase scapCase;
+    scapCase.type = scap::CaseType::Takeoff;
+    scapCase.numericBlocks["POPT"][24] = 95000.0;
+
+    scap::PerformanceDataLoader loader;
+    scap::DataFormatParser formatParser;
+    const auto loadedLim = loader.loadFile(fixturePath("Data/AE214G02.LIM"));
+    QVERIFY(loadedLim.ok);
+    const auto parsedLim = formatParser.parse(loadedLim.file.info, loadedLim.file.payload);
+    QVERIFY(parsedLim.ok);
+
+    scap::ScapInputDictionary dictionary;
+    scap::ScapInputValidator validator;
+    const auto diagnostics = validator.validate(dictionary.build(scapCase, &parsedLim.format.lim));
+
+    bool foundWeightWarning = false;
+    for (const scap::Diagnostic &diagnostic : diagnostics) {
+        foundWeightWarning = foundWeightWarning || scap::str::contains(diagnostic.message, "AIWEMX");
+    }
+    QVERIFY(foundWeightWarning);
+}
+
+TEST_CASE(describesTakeoffResultFields)
+{
+    scap::ScapOutputParser parser;
+    const auto parsed = parser.parseXmlOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-EXE/examples/SCAP-TAKEOFF.OUT.xml"));
+    QVERIFY(parsed.ok);
+
+    scap::ScapResultDictionary dictionary;
+    const auto fields = dictionary.describe(parsed.result);
+
+    bool foundMtow = false;
+    for (const scap::ScapResultField &field : fields) {
+        if (field.section == "CLIMIT" && field.index == 1) {
+            foundMtow = true;
+            QCOMPARE(field.description, std::string("Maximum take-off weight"));
+            QCOMPARE(field.unit, std::string("UNIT(8)"));
+            QVERIFY(field.value > 70000.0);
+        }
+    }
+    QVERIFY(foundMtow);
+}
+
+TEST_CASE(describesLandingResultFields)
+{
+    scap::ScapOutputParser parser;
+    const auto parsed = parser.parseXmlOutputFile(fixturePath("SCAP_LINUX+WIN/SCAP-WIN-EXE/examples/SCAP-LDDISPATCH.OUT.xml"));
+    QVERIFY(parsed.ok);
+
+    scap::ScapResultDictionary dictionary;
+    const auto fields = dictionary.describe(parsed.result);
+
+    bool foundMlw = false;
+    for (const scap::ScapResultField &field : fields) {
+        if (field.section == "CLIMIL" && field.index == 1) {
+            foundMlw = true;
+            QCOMPARE(field.description, std::string("Max landing weight"));
+            QCOMPARE(field.unit, std::string("UNITL(8)"));
+            QVERIFY(field.value > 70000.0);
+        }
+    }
+    QVERIFY(foundMlw);
+}
+
+TEST_CASE(interpolatesLinearly)
+{
+    const std::vector<double> x{0.0, 10.0, 20.0};
+    const std::vector<double> y{0.0, 100.0, 200.0};
+    QCOMPARE(scap::Interpolation::linear(x, y, 5.0), 50.0);
+    QCOMPARE(scap::Interpolation::linear(x, y, -1.0), 0.0);
+    QCOMPARE(scap::Interpolation::linear(x, y, 30.0), 200.0);
+
+    const std::vector<double> surfaceX{0.0, 10.0};
+    const std::vector<double> surfaceY{0.0, 20.0};
+    const std::vector<double> surfaceValues{0.0, 10.0, 20.0, 30.0};
+    QCOMPARE(scap::Interpolation::bilinear(surfaceX, surfaceY, surfaceValues, 5.0, 10.0), 15.0);
+    QCOMPARE(scap::Interpolation::bilinear(surfaceX, surfaceY, surfaceValues, -1.0, 30.0), 20.0);
+}
+
+TEST_CASE(interpolatesAircraftTables)
+{
+    scap::AircraftLabelRecord label;
+    label.name = "SYNTH2D";
+    label.recordType = "CO";
+    label.tableValues = {
+        2.0, 0.0, 10.0,
+        2.0, 0.0, 20.0,
+        0.0, 10.0,
+        20.0, 30.0,
+    };
+
+    scap::AircraftDatabaseDetails details;
+    details.labels.push_back(label);
+
+    scap::AircraftDataIndex index(details);
+    double value = 0.0;
+    QVERIFY(index.interpolate2D("SYNTH2D", 5.0, 10.0, &value));
+    QCOMPARE(value, 15.0);
+    QVERIFY(!index.interpolate2D("UNKNOWN", 5.0, 10.0, &value));
+}
+
+int main()
+{
+    return testing::runAll();
+}

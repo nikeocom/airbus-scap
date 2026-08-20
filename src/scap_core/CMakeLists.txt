@@ -1,0 +1,36 @@
+add_library(scap_core STATIC
+    src/AeroLabelTable.cpp
+    src/BrakeEnergySolver.cpp
+    src/WeightLimitSolver.cpp
+    src/ConfigParser.cpp
+    src/ConfigValidator.cpp
+    src/AircraftDataIndex.cpp
+    src/CApi.cpp
+    src/DataFormatParser.cpp
+    src/DataInventory.cpp
+    src/FileIo.cpp
+    src/GoldenComparator.cpp
+    src/GoldenHarness.cpp
+    src/Interpolation.cpp
+    src/Json.cpp
+    src/PerformanceDataLoader.cpp
+    src/PrecalcNetwork.cpp
+    src/ScapDataResolver.cpp
+    src/ScapEngine.cpp
+    src/ScapInputDictionary.cpp
+    src/ScapInputParser.cpp
+    src/ScapInputValidator.cpp
+    src/ScapOutputParser.cpp
+    src/ScapResultDictionary.cpp
+    src/ScapTypes.cpp
+    src/ScapWriters.cpp
+    src/ScapXmlParser.cpp
+    src/Sha256.cpp
+    src/SimpleXml.cpp
+    src/Str.cpp
+)
+
+target_include_directories(scap_core
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)

@@ -1,0 +1,78 @@
+2
+Common POPTL ----------------------------------------------------------------------------------
+POPTL 1  = 0.
+POPTL 2  = 0.
+POPTL 3  = 0.
+POPTL 8  = 0.
+POPTL 9  = 85000.000
+POPTL 11 = 0.
+POPTL 12 = 0.
+POPTL 13 = 0.
+POPTL 14 = 0.
+POPTL 16 = 0.
+POPTL 17 = 1.
+POPTL 18 = 2.5
+POPTL 19 = 0.
+POPTL 20 = 0.
+POPTL 21 = 0.
+POPTL 22 = 0.
+POPTL 23 = 0.
+POPTL 25 = 0.
+POPTL 26 = 0.
+POPTL 32 = 1.
+POPTL 34 = 0.
+POPTL 36 = 0.
+Common CONFL ----------------------------------------------------------------------------------
+CONFL 1  = 4.
+CONFL 2  = 0.
+CONFL 4  = 0.
+CONFL 6  = 2.
+CONFL 7  = 0.
+CONFL 8  = 0.
+CONFL 9  = 0.
+CONFL 10 = 0.
+CONFL 11 = 0.
+CONFL 12 = 0.
+CONFL 13 = 0.
+CONFL 15 = 0.
+CONFL 16 = 0.
+CONFL 17 = 0.
+CONFL 24 = 0.
+CONFL 27 = 0.
+CONFL 30 = 1.
+CONFL 32 = 0.
+CONFL 34 = 0.
+CONFL 40 = 0.
+CONFL 45 = 0.
+CONFL 46 = 0.
+Common XMETL ----------------------------------------------------------------------------------
+XMETL 1  = 30.000
+XMETL 2  = 0.000
+XMETL 4  = 1.
+XMETL 5  = 1013.250
+Common RWYDL ----------------------------------------------------------------------------------
+RWYDL 1  = 497.000
+RWYDL 2  = 3560.0
+RWYDL 3  = -0.100
+RWYDL 4  = 0.000
+RWYDL 5  = 1.000
+RWYDL 6  = 0.000
+RWYDL 7  = 0.
+RWYDL 8  = 0.
+Common UNITL ----------------------------------------------------------------------------------
+UNITL 1  = 0.
+UNITL 2  = 0.
+UNITL 3  = 0.
+UNITL 4  = 1.
+UNITL 5  = 1.
+UNITL 6  = 0.
+UNITL 8  = 0.
+UNITL 9  = 2.
+Common LINPA (Character values) ---------------------------------------------------------------
+AMDBIL   = C:\Airbus\PEP\data\AD132A06
+MISCLL   = C:\Airbus\PEP\data\XD132A06.pre
+CERTIL   = EASA
+FDCFGA   = CONF 3
+FDCFGL   = CONF FULL
+DBOPTL   =
+CPDFLL   = C:\Airbus\PEP\data\CP32FA05_01.clsd

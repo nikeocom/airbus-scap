@@ -1,0 +1,294 @@
+
+SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so:	file format elf32-i386
+
+Disassembly of section .text:
+
+000968c5 <calcbr_>:
+   968c5: 57                           	push	edi
+   968c6: 56                           	push	esi
+   968c7: 55                           	push	ebp
+   968c8: 83 ec 50                     	sub	esp, 0x50
+   968cb: 8b 44 24 60                  	mov	eax, dword ptr [esp + 0x60]
+   968cf: 89 44 24 04                  	mov	dword ptr [esp + 0x4], eax
+   968d3: bd 08 00 00 00               	mov	ebp, 0x8
+   968d8: 89 1c 24                     	mov	dword ptr [esp], ebx
+   968db: e8 00 00 00 00               	call	0x968e0 <calcbr_+0x1b>
+   968e0: 5b                           	pop	ebx
+   968e1: 81 c3 40 58 64 00            	add	ebx, 0x645840
+   968e7: 8d 93 38 02 d5 ff            	lea	edx, [ebx - 0x2afdc8]
+   968ed: 8b 0a                        	mov	ecx, dword ptr [edx]
+   968ef: f6 c1 01                     	test	cl, 0x1
+   968f2: 74 0e                        	je	0x96902 <calcbr_+0x3d>
+   968f4: 8d 83 38 02 d5 ff            	lea	eax, [ebx - 0x2afdc8]
+   968fa: c7 00 00 00 00 00            	mov	dword ptr [eax], 0x0
+   96900: eb 28                        	jmp	0x9692a <calcbr_+0x65>
+   96902: 8d 8b 0c ef fd ff            	lea	ecx, [ebx - 0x210f4]
+   96908: 8d 93 10 ef fd ff            	lea	edx, [ebx - 0x210f0]
+   9690e: 8d 83 9c 85 ca ff            	lea	eax, [ebx - 0x357a64]
+   96914: 6a 09                        	push	0x9
+   96916: 50                           	push	eax
+   96917: 52                           	push	edx
+   96918: 51                           	push	ecx
+   96919: e8 aa 35 fb ff               	call	0x49ec8 <.plt+0x5a00>
+   9691e: 83 c4 10                     	add	esp, 0x10
+   96921: 83 f8 01                     	cmp	eax, 0x1
+   96924: 0f 84 be 05 00 00            	je	0x96ee8 <biroot_+0x4e>
+   9692a: 8d 83 4c 02 d5 ff            	lea	eax, [ebx - 0x2afdb4]
+   96930: 8b 00                        	mov	eax, dword ptr [eax]
+   96932: 83 f8 01                     	cmp	eax, 0x1
+   96935: 0f 84 12 10 00 00            	je	0x9794d <biroot_+0xab3>
+   9693b: 83 f8 02                     	cmp	eax, 0x2
+   9693e: 0f 84 2b 0b 00 00            	je	0x9746f <biroot_+0x5d5>
+   96944: 83 f8 03                     	cmp	eax, 0x3
+   96947: 0f 84 38 06 00 00            	je	0x96f85 <biroot_+0xeb>
+   9694d: 83 f8 04                     	cmp	eax, 0x4
+   96950: 0f 85 27 03 00 00            	jne	0x96c7d <calcbr_+0x3b8>
+   96956: 8d 83 a8 c1 16 00            	lea	eax, [ebx + 0x16c1a8]
+   9695c: d9 00                        	fld	dword ptr [eax]
+   9695e: d9 54 24 14                  	fst	dword ptr [esp + 0x14]
+   96962: 8d 8b a0 c1 16 00            	lea	ecx, [ebx + 0x16c1a0]
+   96968: 8d 93 a4 c1 16 00            	lea	edx, [ebx + 0x16c1a4]
+   9696e: d9 02                        	fld	dword ptr [edx]
+   96970: d8 01                        	fadd	dword ptr [ecx]
+   96972: 8d 83 80 be 16 00            	lea	eax, [ebx + 0x16be80]
+   96978: 8d b3 58 ee fd ff            	lea	esi, [ebx - 0x211a8]
+   9697e: d9 06                        	fld	dword ptr [esi]
+   96980: dc f9                        	fdiv	st(1), st
+   96982: d8 fa                        	fdivr	st, st(2)
+   96984: 8d bb 54 ee fd ff            	lea	edi, [ebx - 0x211ac]
+   9698a: d9 07                        	fld	dword ptr [edi]
+   9698c: de fb                        	fdivp	st(3), st
+   9698e: d9 c9                        	fxch	st(1)
+   96990: dc c2                        	fadd	st(2), st
+   96992: de c1                        	faddp	st(1), st
+   96994: d9 c9                        	fxch	st(1)
+   96996: d9 10                        	fst	dword ptr [eax]
+   96998: d9 c9                        	fxch	st(1)
+   9699a: d9 58 04                     	fstp	dword ptr [eax + 0x4]
+   9699d: 8d b3 60 bb 16 00            	lea	esi, [ebx + 0x16bb60]
+   969a3: 89 6c 24 08                  	mov	dword ptr [esp + 0x8], ebp
+   969a7: 33 ff                        	xor	edi, edi
+   969a9: 89 44 24 1c                  	mov	dword ptr [esp + 0x1c], eax
+   969ad: dd d8                        	fstp	st(0)
+   969af: 8d 83 b4 c1 16 00            	lea	eax, [ebx + 0x16c1b4]
+   969b5: 8d 4c 24 44                  	lea	ecx, [esp + 0x44]
+   969b9: 8d 54 24 40                  	lea	edx, [esp + 0x40]
+   969bd: 52                           	push	edx
+   969be: 83 c7 02                     	add	edi, 0x2
+   969c1: 51                           	push	ecx
+   969c2: 89 38                        	mov	dword ptr [eax], edi
+   969c4: e8 ef 28 fb ff               	call	0x492b8 <.plt+0x4df0>
+   969c9: 8d 83 b4 c1 16 00            	lea	eax, [ebx + 0x16c1b4]
+   969cf: 8b 10                        	mov	edx, dword ptr [eax]
+   969d1: 03 d2                        	add	edx, edx
+   969d3: 8d 4c 12 f8                  	lea	ecx, [edx + edx - 0x8]
+   969d7: 03 4c 24 24                  	add	ecx, dword ptr [esp + 0x24]
+   969db: 51                           	push	ecx
+   969dc: 8b 6c 24 10                  	mov	ebp, dword ptr [esp + 0x10]
+   969e0: ff d5                        	call	ebp
+   969e2: 8d 83 b4 c1 16 00            	lea	eax, [ebx + 0x16c1b4]
+   969e8: 8d 6c 24 54                  	lea	ebp, [esp + 0x54]
+   969ec: 8d 4c 24 4c                  	lea	ecx, [esp + 0x4c]
+   969f0: 51                           	push	ecx
+   969f1: 8b 10                        	mov	edx, dword ptr [eax]
+   969f3: d9 5c 96 f8                  	fstp	dword ptr [esi + 4*edx - 0x8]
+   969f7: 55                           	push	ebp
+   969f8: e8 bb 28 fb ff               	call	0x492b8 <.plt+0x4df0>
+   969fd: 83 c4 14                     	add	esp, 0x14
+   96a00: 8b 44 24 48                  	mov	eax, dword ptr [esp + 0x48]
+   96a04: 3b 44 24 44                  	cmp	eax, dword ptr [esp + 0x44]
+   96a08: 74 39                        	je	0x96a43 <calcbr_+0x17e>
+   96a0a: 8d 83 38 02 d5 ff            	lea	eax, [ebx - 0x2afdc8]
+   96a10: c7 00 ff ff ff ff            	mov	dword ptr [eax], 0xffffffff
+   96a16: 8d ab 04 ef fd ff            	lea	ebp, [ebx - 0x210fc]
+   96a1c: 8d 8b 08 ef fd ff            	lea	ecx, [ebx - 0x210f8]
+   96a22: 8d 93 a8 85 ca ff            	lea	edx, [ebx - 0x357a58]
+   96a28: 6a 01                        	push	0x1
+   96a2a: 52                           	push	edx
+   96a2b: 51                           	push	ecx
+   96a2c: 55                           	push	ebp
+   96a2d: e8 96 34 fb ff               	call	0x49ec8 <.plt+0x5a00>
+   96a32: 83 c4 10                     	add	esp, 0x10
+   96a35: 83 f8 01                     	cmp	eax, 0x1
+   96a38: 75 09                        	jne	0x96a43 <calcbr_+0x17e>
+   96a3a: 8b 6c 24 08                  	mov	ebp, dword ptr [esp + 0x8]
+   96a3e: e9 a5 04 00 00               	jmp	0x96ee8 <biroot_+0x4e>
+   96a43: 8d 54 24 44                  	lea	edx, [esp + 0x44]
+   96a47: 8d 44 24 40                  	lea	eax, [esp + 0x40]
+   96a4b: 50                           	push	eax
+   96a4c: 52                           	push	edx
+   96a4d: e8 66 28 fb ff               	call	0x492b8 <.plt+0x4df0>
+   96a52: 8d 83 b4 c1 16 00            	lea	eax, [ebx + 0x16c1b4]
+   96a58: 8b 10                        	mov	edx, dword ptr [eax]
+   96a5a: 03 d2                        	add	edx, edx
+   96a5c: 8d 4c 12 fc                  	lea	ecx, [edx + edx - 0x4]
+   96a60: 03 4c 24 24                  	add	ecx, dword ptr [esp + 0x24]
+   96a64: 51                           	push	ecx
+   96a65: 8b 6c 24 10                  	mov	ebp, dword ptr [esp + 0x10]
+   96a69: ff d5                        	call	ebp
+   96a6b: 8d 83 b4 c1 16 00            	lea	eax, [ebx + 0x16c1b4]
+   96a71: 8d 6c 24 54                  	lea	ebp, [esp + 0x54]
+   96a75: 8d 4c 24 4c                  	lea	ecx, [esp + 0x4c]
+   96a79: 51                           	push	ecx
+   96a7a: 8b 10                        	mov	edx, dword ptr [eax]
+   96a7c: d9 5c 96 fc                  	fstp	dword ptr [esi + 4*edx - 0x4]
+   96a80: 55                           	push	ebp
+   96a81: e8 32 28 fb ff               	call	0x492b8 <.plt+0x4df0>
+   96a86: 83 c4 14                     	add	esp, 0x14
+   96a89: 8b 44 24 48                  	mov	eax, dword ptr [esp + 0x48]
+   96a8d: 3b 44 24 44                  	cmp	eax, dword ptr [esp + 0x44]
+   96a91: 74 39                        	je	0x96acc <calcbr_+0x207>
+   96a93: 8d 83 38 02 d5 ff            	lea	eax, [ebx - 0x2afdc8]
+   96a99: c7 00 ff ff ff ff            	mov	dword ptr [eax], 0xffffffff
+   96a9f: 8d ab fc ee fd ff            	lea	ebp, [ebx - 0x21104]
+   96aa5: 8d 8b 00 ef fd ff            	lea	ecx, [ebx - 0x21100]
+   96aab: 8d 93 a8 85 ca ff            	lea	edx, [ebx - 0x357a58]
+   96ab1: 6a 01                        	push	0x1
+   96ab3: 52                           	push	edx
+   96ab4: 51                           	push	ecx
+   96ab5: 55                           	push	ebp
+   96ab6: e8 0d 34 fb ff               	call	0x49ec8 <.plt+0x5a00>
+   96abb: 83 c4 10                     	add	esp, 0x10
+   96abe: 83 f8 01                     	cmp	eax, 0x1
+   96ac1: 75 09                        	jne	0x96acc <calcbr_+0x207>
+   96ac3: 8b 6c 24 08                  	mov	ebp, dword ptr [esp + 0x8]
+   96ac7: e9 1c 04 00 00               	jmp	0x96ee8 <biroot_+0x4e>
+   96acc: 8d 93 b4 c1 16 00            	lea	edx, [ebx + 0x16c1b4]
+   96ad2: 8b 3a                        	mov	edi, dword ptr [edx]
+   96ad4: 8d 04 3f                     	lea	eax, [edi + edi]
+   96ad7: 8d 0c 00                     	lea	ecx, [eax + eax]
+   96ada: 8d 6c 00 f8                  	lea	ebp, [eax + eax - 0x8]
+   96ade: d9 04 2e                     	fld	dword ptr [esi + ebp]
+   96ae1: d9 04 2e                     	fld	dword ptr [esi + ebp]
+   96ae4: 89 6c 24 18                  	mov	dword ptr [esp + 0x18], ebp
+   96ae8: 8d ab 44 02 d5 ff            	lea	ebp, [ebx - 0x2afdbc]
+   96aee: 8d 54 00 fc                  	lea	edx, [eax + eax - 0x4]
+   96af2: d9 04 32                     	fld	dword ptr [edx + esi]
+   96af5: dc e9                        	fsub	st(1), st
+   96af7: d9 c9                        	fxch	st(1)
+   96af9: d9 e1                        	fabs
+   96afb: d8 5d 00                     	fcomp	dword ptr [ebp]
+   96afe: df e0                        	fnstsw	ax
+   96b00: 9e                           	sahf
+   96b01: 73 5d                        	jae	0x96b60 <calcbr_+0x29b>
+   96b03: dd d9                        	fstp	st(1)
+   96b05: dd d8                        	fstp	st(0)
+   96b07: 8d 83 38 02 d5 ff            	lea	eax, [ebx - 0x2afdc8]
+   96b0d: c7 00 ff ff ff ff            	mov	dword ptr [eax], 0xffffffff
+   96b13: 8d ab f4 ee fd ff            	lea	ebp, [ebx - 0x2110c]
+   96b19: 8d 8b f8 ee fd ff            	lea	ecx, [ebx - 0x21108]
+   96b1f: 8d 93 a8 85 ca ff            	lea	edx, [ebx - 0x357a58]
+   96b25: 6a 01                        	push	0x1
+   96b27: 52                           	push	edx
+   96b28: 51                           	push	ecx
+   96b29: 55                           	push	ebp
+   96b2a: e8 99 33 fb ff               	call	0x49ec8 <.plt+0x5a00>
+   96b2f: 83 c4 10                     	add	esp, 0x10
+   96b32: 83 f8 01                     	cmp	eax, 0x1
+   96b35: 75 09                        	jne	0x96b40 <calcbr_+0x27b>
+   96b37: 8b 6c 24 08                  	mov	ebp, dword ptr [esp + 0x8]
+   96b3b: e9 a8 03 00 00               	jmp	0x96ee8 <biroot_+0x4e>
+   96b40: 8d 8b b4 c1 16 00            	lea	ecx, [ebx + 0x16c1b4]
+   96b46: 8b 39                        	mov	edi, dword ptr [ecx]
+   96b48: 8d 14 3f                     	lea	edx, [edi + edi]
+   96b4b: 8d 0c 12                     	lea	ecx, [edx + edx]
+   96b4e: 8d 44 12 f8                  	lea	eax, [edx + edx - 0x8]
+   96b52: d9 04 06                     	fld	dword ptr [esi + eax]
+   96b55: 89 44 24 18                  	mov	dword ptr [esp + 0x18], eax
+   96b59: 8d 54 12 fc                  	lea	edx, [edx + edx - 0x4]
+   96b5d: d9 04 32                     	fld	dword ptr [edx + esi]
+   96b60: d9 c0                        	fld	st(0)
+   96b62: d8 e2                        	fsub	st, st(2)
+   96b64: 89 4c 24 10                  	mov	dword ptr [esp + 0x10], ecx
+   96b68: 89 7c 24 34                  	mov	dword ptr [esp + 0x34], edi
+   96b6c: 8b 7c 24 1c                  	mov	edi, dword ptr [esp + 0x1c]
+   96b70: d9 04 3a                     	fld	dword ptr [edx + edi]
+   96b73: dc cb                        	fmul	st(3), st
+   96b75: 89 74 24 38                  	mov	dword ptr [esp + 0x38], esi
+   96b79: 8d ab 54 ee fd ff            	lea	ebp, [ebx - 0x211ac]
+   96b7f: 8d 83 58 ee fd ff            	lea	eax, [ebx - 0x211a8]
+   96b85: 89 44 24 3c                  	mov	dword ptr [esp + 0x3c], eax
+   96b89: 8b 44 24 18                  	mov	eax, dword ptr [esp + 0x18]
+   96b8d: d9 04 07                     	fld	dword ptr [edi + eax]
+   96b90: dc e9                        	fsub	st(1), st
+   96b92: d9 c9                        	fxch	st(1)
+   96b94: dc fa                        	fdiv	st(2), st
+   96b96: d9 c9                        	fxch	st(1)
+   96b98: d8 cb                        	fmul	st, st(3)
+   96b9a: de ec                        	fsubp	st(4), st
+   96b9c: de fb                        	fdivp	st(3), st
+   96b9e: d9 45 00                     	fld	dword ptr [ebp]
+   96ba1: d9 44 24 14                  	fld	dword ptr [esp + 0x14]
+   96ba5: dc f1                        	fdivr	st(1), st
+   96ba7: 8d 8b a4 c1 16 00            	lea	ecx, [ebx + 0x16c1a4]
+   96bad: 8d b3 a0 c1 16 00            	lea	esi, [ebx + 0x16c1a0]
+   96bb3: d9 01                        	fld	dword ptr [ecx]
+   96bb5: d8 c2                        	fadd	st, st(2)
+   96bb7: 8d 93 b0 c1 16 00            	lea	edx, [ebx + 0x16c1b0]
+   96bbd: d9 02                        	fld	dword ptr [edx]
+   96bbf: dc e6                        	fsubr	st(6), st
+   96bc1: d9 cc                        	fxch	st(4)
+   96bc3: de fe                        	fdivp	st(6), st
+   96bc5: d9 cb                        	fxch	st(3)
+   96bc7: de ec                        	fsubp	st(4), st
+   96bc9: d9 cc                        	fxch	st(4)
+   96bcb: d8 d2                        	fcom	st(2)
+   96bcd: df e0                        	fnstsw	ax
+   96bcf: d9 06                        	fld	dword ptr [esi]
+   96bd1: d9 cc                        	fxch	st(4)
+   96bd3: d9 e1                        	fabs
+   96bd5: 8b 74 24 38                  	mov	esi, dword ptr [esp + 0x38]
+   96bd9: 8d 93 ac c1 16 00            	lea	edx, [ebx + 0x16c1ac]
+   96bdf: 9e                           	sahf
+   96be0: 8b 44 24 3c                  	mov	eax, dword ptr [esp + 0x3c]
+   96be4: d9 cb                        	fxch	st(3)
+   96be6: 72 02                        	jb	0x96bea <calcbr_+0x325>
+   96be8: dd d1                        	fst	st(1)
+   96bea: dd d8                        	fstp	st(0)
+   96bec: d9 00                        	fld	dword ptr [eax]
+   96bee: de fd                        	fdivp	st(5), st
+   96bf0: d9 cb                        	fxch	st(3)
+   96bf2: d8 c4                        	fadd	st, st(4)
+   96bf4: d8 d3                        	fcom	st(3)
+   96bf6: df e0                        	fnstsw	ax
+   96bf8: 9e                           	sahf
+   96bf9: 8b 44 24 10                  	mov	eax, dword ptr [esp + 0x10]
+   96bfd: 72 02                        	jb	0x96c01 <calcbr_+0x33c>
+   96bff: dd d3                        	fst	st(3)
+   96c01: dd d8                        	fstp	st(0)
+   96c03: d8 c2                        	fadd	st, st(2)
+   96c05: d9 1c 07                     	fstp	dword ptr [edi + eax]
+   96c08: d9 c9                        	fxch	st(1)
+   96c0a: dc c2                        	fadd	st(2), st
+   96c0c: d9 ca                        	fxch	st(2)
+   96c0e: d9 5c 07 04                  	fstp	dword ptr [edi + eax + 0x4]
+   96c12: d8 1a                        	fcomp	dword ptr [edx]
+   96c14: df e0                        	fnstsw	ax
+   96c16: 9e                           	sahf
+   96c17: 8b 7c 24 34                  	mov	edi, dword ptr [esp + 0x34]
+   96c1b: 0f 86 57 03 00 00            	jbe	0x96f78 <biroot_+0xde>
+   96c21: 81 ff c5 00 00 00            	cmp	edi, 0xc5
+   96c27: 0f 8c 80 fd ff ff            	jl	0x969ad <calcbr_+0xe8>
+   96c2d: 8b 6c 24 08                  	mov	ebp, dword ptr [esp + 0x8]
+   96c31: d9 5c 24 0c                  	fstp	dword ptr [esp + 0xc]
+   96c35: 81 ff c5 00 00 00            	cmp	edi, 0xc5
+   96c3b: 7c 34                        	jl	0x96c71 <calcbr_+0x3ac>
+   96c3d: 8d 83 38 02 d5 ff            	lea	eax, [ebx - 0x2afdc8]
+   96c43: c7 00 ff ff ff ff            	mov	dword ptr [eax], 0xffffffff
+   96c49: 8d b3 ec ee fd ff            	lea	esi, [ebx - 0x21114]
+   96c4f: 8d 8b f0 ee fd ff            	lea	ecx, [ebx - 0x21110]
+   96c55: 8d 93 a8 85 ca ff            	lea	edx, [ebx - 0x357a58]
+   96c5b: 6a 01                        	push	0x1
+   96c5d: 52                           	push	edx
+   96c5e: 51                           	push	ecx
+   96c5f: 56                           	push	esi
+   96c60: e8 63 32 fb ff               	call	0x49ec8 <.plt+0x5a00>
+   96c65: 83 c4 10                     	add	esp, 0x10
+   96c68: 83 f8 01                     	cmp	eax, 0x1
+   96c6b: 0f 84 77 02 00 00            	je	0x96ee8 <biroot_+0x4e>
+   96c71: d9 44 24 0c                  	fld	dword ptr [esp + 0xc]
+   96c75: 8d 83 b8 c1 16 00            	lea	eax, [ebx + 0x16c1b8]
+   96c7b: d9 18                        	fstp	dword ptr [eax]
+   96c7d: 8d 83 38 02 d5 ff            	lea	eax, [ebx - 0x2afdc8]
+   96c83: c7 00 ff ff ff ff            	mov	dword ptr [eax], 0xffffffff
+   96c89: e9 5a 02 00 00               	jmp	0x96ee8 <biroot_+0x4e>

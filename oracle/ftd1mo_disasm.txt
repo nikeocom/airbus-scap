@@ -1,0 +1,96 @@
+
+SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so:	file format elf32-i386
+
+Disassembly of section .text:
+
+001efef2 <ftd1mo_>:
+  1efef2: 57                           	pushl	%edi
+  1efef3: 56                           	pushl	%esi
+  1efef4: 55                           	pushl	%ebp
+  1efef5: 83 ec 14                     	subl	$0x14, %esp
+  1efef8: 8b 54 24 24                  	movl	0x24(%esp), %edx
+  1efefc: 89 5c 24 0c                  	movl	%ebx, 0xc(%esp)
+  1eff00: e8 00 00 00 00               	calll	0x1eff05 <ftd1mo_+0x13>
+  1eff05: 5b                           	popl	%ebx
+  1eff06: 81 c3 1b c2 4e 00            	addl	$0x4ec21b, %ebx         # imm = 0x4EC21B
+  1eff0c: 8d 8b f4 fb fe ff            	leal	-0x1040c(%ebx), %ecx
+  1eff12: 89 4c 24 10                  	movl	%ecx, 0x10(%esp)
+  1eff16: 8d 83 9c 2e 00 00            	leal	0x2e9c(%ebx), %eax
+  1eff1c: 8d 8b 2c 35 00 00            	leal	0x352c(%ebx), %ecx
+  1eff22: 8d b3 f8 fb fe ff            	leal	-0x10408(%ebx), %esi
+  1eff28: 8b 00                        	movl	(%eax), %eax
+  1eff2a: 8b 39                        	movl	(%ecx), %edi
+  1eff2c: 8d ab fc fb fe ff            	leal	-0x10404(%ebx), %ebp
+  1eff32: 8d 0c 24                     	leal	(%esp), %ecx
+  1eff35: 51                           	pushl	%ecx
+  1eff36: 83 c0 04                     	addl	$0x4, %eax
+  1eff39: 83 c7 20                     	addl	$0x20, %edi
+  1eff3c: 55                           	pushl	%ebp
+  1eff3d: 56                           	pushl	%esi
+  1eff3e: 57                           	pushl	%edi
+  1eff3f: 52                           	pushl	%edx
+  1eff40: 50                           	pushl	%eax
+  1eff41: 8b 44 24 28                  	movl	0x28(%esp), %eax
+  1eff45: 50                           	pushl	%eax
+  1eff46: e8 8d d7 e5 ff               	calll	0x4d6d8 <.plt+0x9210>
+  1eff4b: 83 c4 1c                     	addl	$0x1c, %esp
+  1eff4e: 8d 83 8c 32 00 00            	leal	0x328c(%ebx), %eax
+  1eff54: 8b 10                        	movl	(%eax), %edx
+  1eff56: 8b 4a 08                     	movl	0x8(%edx), %ecx
+  1eff59: f6 c1 01                     	testb	$0x1, %cl
+  1eff5c: 75 58                        	jne	0x1effb6 <ftd1mo_+0xc4>
+  1eff5e: 8d 8b e8 fb fe ff            	leal	-0x10418(%ebx), %ecx
+  1eff64: 8d 54 24 08                  	leal	0x8(%esp), %edx
+  1eff68: 8d 44 24 04                  	leal	0x4(%esp), %eax
+  1eff6c: 50                           	pushl	%eax
+  1eff6d: 52                           	pushl	%edx
+  1eff6e: 51                           	pushl	%ecx
+  1eff6f: e8 e4 b7 e5 ff               	calll	0x4b758 <.plt+0x7290>
+  1eff74: 83 c4 0c                     	addl	$0xc, %esp
+  1eff77: 8b 44 24 08                  	movl	0x8(%esp), %eax
+  1eff7b: a8 01                        	testb	$0x1, %al
+  1eff7d: 74 13                        	je	0x1eff92 <ftd1mo_+0xa0>
+  1eff7f: 8d 93 e4 fb fe ff            	leal	-0x1041c(%ebx), %edx
+  1eff85: 8d 04 24                     	leal	(%esp), %eax
+  1eff88: 50                           	pushl	%eax
+  1eff89: 52                           	pushl	%edx
+  1eff8a: e8 d9 a7 e5 ff               	calll	0x4a768 <.plt+0x62a0>
+  1eff8f: 83 c4 08                     	addl	$0x8, %esp
+  1eff92: d9 04 24                     	flds	(%esp)
+  1eff95: 8d 93 5c 32 00 00            	leal	0x325c(%ebx), %edx
+  1eff9b: 8d 83 14 31 00 00            	leal	0x3114(%ebx), %eax
+  1effa1: 8b 0a                        	movl	(%edx), %ecx
+  1effa3: d8 41 04                     	fadds	0x4(%ecx)
+  1effa6: 8b 28                        	movl	(%eax), %ebp
+  1effa8: d8 65 00                     	fsubs	(%ebp)
+  1effab: 8b 5c 24 0c                  	movl	0xc(%esp), %ebx
+  1effaf: 83 c4 14                     	addl	$0x14, %esp
+  1effb2: 5d                           	popl	%ebp
+  1effb3: 5e                           	popl	%esi
+  1effb4: 5f                           	popl	%edi
+  1effb5: c3                           	retl
+  1effb6: 8d 8b f0 fb fe ff            	leal	-0x10410(%ebx), %ecx
+  1effbc: 8d 54 24 08                  	leal	0x8(%esp), %edx
+  1effc0: 8d 44 24 04                  	leal	0x4(%esp), %eax
+  1effc4: 50                           	pushl	%eax
+  1effc5: 52                           	pushl	%edx
+  1effc6: 51                           	pushl	%ecx
+  1effc7: e8 8c b7 e5 ff               	calll	0x4b758 <.plt+0x7290>
+  1effcc: 83 c4 0c                     	addl	$0xc, %esp
+  1effcf: 8b 44 24 08                  	movl	0x8(%esp), %eax
+  1effd3: a8 01                        	testb	$0x1, %al
+  1effd5: 74 87                        	je	0x1eff5e <ftd1mo_+0x6c>
+  1effd7: 8d 83 8c 32 00 00            	leal	0x328c(%ebx), %eax
+  1effdd: 8d bb ec fb fe ff            	leal	-0x10414(%ebx), %edi
+  1effe3: 8d 34 24                     	leal	(%esp), %esi
+  1effe6: 8d 14 24                     	leal	(%esp), %edx
+  1effe9: 8b 28                        	movl	(%eax), %ebp
+  1effeb: 8d 4d 04                     	leal	0x4(%ebp), %ecx
+  1effee: 52                           	pushl	%edx
+  1effef: 51                           	pushl	%ecx
+  1efff0: 55                           	pushl	%ebp
+  1efff1: 56                           	pushl	%esi
+  1efff2: 57                           	pushl	%edi
+  1efff3: e8 00 a1 e5 ff               	calll	0x4a0f8 <.plt+0x5c30>
+  1efff8: 83 c4 14                     	addl	$0x14, %esp
+  1efffb: e9 5e ff ff ff               	jmp	0x1eff5e <ftd1mo_+0x6c>

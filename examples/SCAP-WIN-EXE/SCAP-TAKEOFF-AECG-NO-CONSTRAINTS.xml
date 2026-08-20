@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ SCAP ALTERNATE INTERFACE
+ XML-FORMATTED INPUT FILE
+-->
+<?xml-stylesheet type="text/xsl" href="style_in.xsl"?>
+<!DOCTYPE IATA_SCAP_TAKEOFF_AND_LANDING_INPUT_INTERFACE [
+<!ELEMENT IATA_SCAP_TAKEOFF_AND_LANDING_INPUT_INTERFACE
+(interface_version,run_id,takeoff_spec_version,landing_spec_version,config,block+)>
+<!ELEMENT interface_version (#PCDATA)>
+<!ELEMENT run_id (#PCDATA)>
+<!ELEMENT takeoff_spec_version (#PCDATA)>
+<!ELEMENT landing_spec_version (#PCDATA)>
+<!ELEMENT config (output_file,trace_file,program_files,data_files)>
+<!ELEMENT block (case+)>
+<!ELEMENT output_file (#PCDATA)>
+<!ELEMENT trace_file (#PCDATA)>
+<!ELEMENT program_files (#PCDATA)>
+<!ELEMENT data_files (#PCDATA)>
+<!ELEMENT case (array+,element+)>
+<!ELEMENT array (item+)>
+<!ELEMENT element (value,description)>
+<!ELEMENT item (value,unit,description)>
+<!ELEMENT value (#PCDATA)>
+<!ELEMENT unit (#PCDATA)>
+<!ELEMENT description (#PCDATA)>
+<!ATTLIST block type (TAKEOFF|LANDING) #REQUIRED>
+<!ATTLIST block id CDATA #REQUIRED>
+<!ATTLIST case id CDATA #REQUIRED>
+<!ATTLIST array name CDATA #REQUIRED>
+<!ATTLIST element name CDATA #REQUIRED>
+<!ATTLIST item index CDATA #REQUIRED>
+]>
+<!-- TEMPLATE: ARRAY
+<array name=>
+<item index=>
+<value>9.0E20</value>
+<unit></unit> OPTIONAL
+<description></description> OPTIONAL
+</item>
+</array>
+-->
+<!-- TEMPLATE: ELEMENT
+<element name=>
+<value></value>
+<description></description> OPTIONAL
+</element>
+-->
+<IATA_SCAP_TAKEOFF_AND_LANDING_INPUT_INTERFACE>
+<interface_version>1</interface_version>
+<run_id>1</run_id>
+<takeoff_spec_version>17</takeoff_spec_version>
+<landing_spec_version>13</landing_spec_version>
+
+<config>
+<output_file>SCAP.OUT.xml</output_file>
+<trace_file>SCAP.LOG.xml</trace_file>
+<stylesheet>style_out.xsl</stylesheet>
+<program_files></program_files>
+<data_files>C:\Airbus\PEP\Data</data_files>
+</config>
+
+<block type="TAKEOFF" id="1">
+<case id="1">
+
+<array name="POPT">
+<item index="1"> <value>0</value> <unit></unit> <description>Calculation option (Full Output,etc)</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>V1/VR Range Flag</description> </item>
+<item index="3"> <value>0.840</value> <unit></unit> <description>V1/VR min</description> </item>
+<item index="4"> <value>1.0</value> <unit></unit> <description>V1/VR max</description> </item>
+<item index="5"> <value>8</value> <unit></unit> <description>V1/VR Optimization choice</description> </item>
+<item index="6"> <value>0.840</value> <unit></unit> <description>V1/VR fixed ratio</description> </item>
+<item index="7"> <value>0</value> <unit></unit> <description>V2/VS Optimization choice</description> </item>
+<item index="8"> <value>1.130</value> <unit></unit> <description>V2/VS fixed ratio</description> </item>
+<item index="9"> <value>35</value> <unit></unit> <description>Screen Height</description> </item>
+<item index="10"> <value>35</value> <unit></unit> <description>Obstacle Clearance</description> </item>
+<item index="11"> <value>0</value> <unit></unit> <description>Extended 2nd seg</description> </item>
+<item index="12"> <value>0</value> <unit></unit> <description>Line Up TODA</description> </item>
+<item index="13"> <value>0</value> <unit></unit> <description>Line Up ASDA</description> </item>
+<item index="14"> <value>0</value> <unit></unit> <description>Runway State</description> </item>
+<item index="15"> <value>0</value> <unit></unit> <description>Contaminant depth</description> </item>
+<item index="16"> <value></value> <unit></unit> <description>Actual Mu</description> </item>
+<item index="17"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="18"> <value>0</value> <unit></unit> <description>Level-Off Height Flag</description> </item>
+<item index="19"> <value>400</value> <unit></unit> <description>Min Level-Off Height</description> </item>
+<item index="20"> <value>0</value> <unit></unit> <description>Trace Flag</description> </item>
+<item index="21"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="22"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="23"> <value>0</value> <unit></unit> <description>Max Computation Weight Flag</description> </item>
+<item index="24"> <value>85000</value> <unit></unit> <description>Max Computation Weight</description> </item>
+<item index="25"> <value>0</value> <unit></unit> <description>Derate Level</description> </item>
+<item index="26"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="27"> <value>0</value> <unit></unit> <description>V2/VS Range Flag</description> </item>
+<item index="28"> <value>1.13</value> <unit></unit> <description>V2/VS min</description> </item>
+<item index="29"> <value>1.5</value> <unit></unit> <description>V2/VS max</description> </item>
+<item index="30"> <value>0</value> <unit></unit> <description>CG Option</description> </item>
+<item index="31"> <value>1</value> <unit></unit> <description>Precalculation Mode</description> </item>
+<item index="35"> <value>0</value> <unit></unit> <description>Aquaplanning effect</description> </item>
+<item index="47"> <value></value> <unit></unit> <description>A380 Proc RWY Width less than 58m</description> </item>
+<item index="49"> <value>0</value> <unit></unit> <description>Dry Check deactivation</description> </item>
+<item index="50"> <value>0</value> <unit></unit> <description>Level-off height reference</description> </item>
+<item index="51"> <value>0</value> <unit></unit> <description>Runway limited weight option</description> </item>
+<item index="61"> <value>1</value> <unit></unit> <description>All Engine Climb Gradient calculation activation</description> </item>
+<item index="62"> <value>1500</value> <unit></unit> <description>All engine thrust reduction height</description> </item>
+<item index="63"> <value>0</value> <unit></unit> <description>Climb thrust</description> </item>
+<item index="64"> <value>3000</value> <unit></unit> <description>All engine acceleration height</description> </item>
+<item index="65"> <value>300</value> <unit></unit> <description>Final climb speed</description> </item>
+<item index="66"> <value>250</value> <unit></unit> <description>Climb speed constraint</description> </item>
+<item index="67"> <value>100</value> <unit></unit> <description>Climb speed altitude constraint</description> </item>
+<item index="73"> <value>1</value> <unit></unit> <description>Engine type (minimum or average)</description> </item>
+</array>
+
+<array name="CONF">
+<item index="1"> <value>4</value> <unit></unit> <description>Flaps setting</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Flaps position</description> </item>
+<item index="3"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="4"> <value>1</value> <unit></unit> <description>Air Cond</description> </item>
+<item index="5"> <value>0</value> <unit></unit> <description>Anti Ice</description> </item>
+<item index="6"> <value>0</value> <unit></unit> <description>Ground spoilers</description> </item>
+<item index="7"> <value>0</value> <unit></unit> <description>Anti skid</description> </item>
+<item index="8"> <value>0</value> <unit></unit> <description>Reversers</description> </item>
+<item index="9"> <value>0</value> <unit></unit> <description>Ldg gear position</description> </item>
+<item index="10"> <value>0</value> <unit></unit> <description>Fuselage Ldg gear position</description> </item>
+<item index="11"> <value>0</value> <unit></unit> <description>N/A</description> </item>
+<item index="12"> <value>0</value> <unit></unit> <description>Power Mgt System</description> </item>
+<item index="13"> <value>0</value> <unit></unit> <description>Auto Brakes</description> </item>
+<item index="14"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="15"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="16"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="17"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="18"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="19"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="20"> <value>0</value> <unit></unit> <description>Brakes</description> </item>
+<item index="21"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="22"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="23"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="24"> <value>0</value> <unit></unit> <description>Ferry Flight</description> </item>
+<item index="25"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="26"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="27"> <value>0</value> <unit></unit> <description>Tachometer</description> </item>
+<item index="28"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="29"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="30"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="31"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="32"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="33"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="34"> <value>0</value> <unit></unit> <description>ANA REV at V1 Flag</description> </item>
+<item index="35"> <value>0</value> <unit></unit> <description>ANA REV at V1 delay</description> </item>
+<item index="36"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="37"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="38"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="39"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="40"> <value>0</value> <unit></unit> <description></description> </item>
+<item index="44"> <value>0</value> <unit></unit> <description>Fuselage Ldg gear Brakes</description> </item>
+<item index="45"> <value>0</value> <unit></unit> <description>Ground idle</description> </item>
+<item index="56"> <value>0</value> <unit></unit> <description>Lateral CG</description> </item>
+</array>
+
+<array name="XMET">
+<item index="1"> <value>30</value> <unit></unit> <description>Temperature</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Headwind</description> </item>
+<item index="3"> <value>0</value> <unit></unit> <description>Crosswind</description> </item>
+<item index="4"> <value>1</value> <unit></unit> <description>Altitude reference (QNH, QFE, Pressure)</description> </item>
+<item index="5"> <value>1013.25</value> <unit></unit> <description>Altitude reference value</description> </item>
+</array>
+
+<array name="RWYD">
+<item index="1"> <value>796</value> <unit></unit> <description>Airport Elevation</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Runway length type (CWY-SWY/TODA-ASDA)</description> </item>
+<item index="3"> <value>3000</value> <unit></unit> <description>TORA</description> </item>
+<item index="4"> <value>3000</value> <unit></unit> <description>ASDA</description> </item>
+<item index="5"> <value>3000</value> <unit></unit> <description>TODA</description> </item>
+<item index="6"> <value>0.4</value> <unit></unit> <description>Slope</description> </item>
+<item index="7"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="8"> <value>0</value> <unit></unit> <description>Runway Surface (smooth/grooved)</description> </item>
+<item index="9"> <value>1</value> <unit></unit> <description>ASDA Factor</description> </item>
+<item index="10"> <value>0</value> <unit></unit> <description>ASDA Increment</description> </item>
+<item index="11"> <value>0</value> <unit></unit> <description>Runway width</description> </item>
+<item index="12"> <value>0</value> <unit></unit> <description>N/A</description> </item>
+<item index="13"> <value>0</value> <unit></unit> <description>CBR</description> </item>
+</array>
+
+<array name="OBSD">
+<item index="1"> <value>0</value> <unit></unit> <description>Number of obstacles</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Obstacle datum (BOT/EOT)</description> </item>
+<item index="3"> <value>0</value> <unit></unit> <description>Longitudinal distance after datum- Obstacle 1</description> </item>
+<item index="4"> <value>0</value> <unit></unit> <description>Geometrical height over datum - Obstacle 1</description> </item>
+<item index="5"> <value>0</value> <unit></unit> <description>Lateral distance - Obstacle 1</description> </item>
+</array>
+
+<array name="FPTD">
+<item index="1"> <value>0</value> <unit></unit> <description>Flight path flag</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Bank angle</description> </item>
+<item index="3"> <value>0</value> <unit></unit> <description>Start of turn flag</description> </item>
+<item index="4"> <value>0</value> <unit></unit> <description>Start of turn value</description> </item>
+<item index="5"> <value>0</value> <unit></unit> <description>End of turn flag</description> </item>
+<item index="6"> <value>0</value> <unit></unit> <description>End of turn value</description> </item>
+<item index="7"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="8"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="9"> <value></value> <unit></unit> <description>Obstacle selection flag</description> </item>
+<item index="10"> <value></value> <unit></unit> <description>Splay</description> </item>
+<item index="11"> <value></value> <unit></unit> <description>Initial half-width</description> </item>
+<item index="12"> <value></value> <unit></unit> <description>Final half-width</description> </item>
+</array>
+
+<array name="UNIT">
+<item index="1"> <value>0</value> <unit></unit> <description>Temperature unit</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Time unit</description> </item>
+<item index="3"> <value>0</value> <unit></unit> <description>Distance unit</description> </item>
+<item index="4"> <value>1</value> <unit></unit> <description>Altitude unit</description> </item>
+<item index="5"> <value>1</value> <unit></unit> <description>Contaminant depth unit</description> </item>
+<item index="6"> <value>0</value> <unit></unit> <description>Pressure unit</description> </item>
+<item index="7"> <value></value> <unit></unit> <description>N/A</description> </item>
+<item index="8"> <value>0</value> <unit></unit> <description>Weight unit</description> </item>
+<item index="9"> <value>2</value> <unit></unit> <description>Speed unit</description> </item>
+<item index="10"> <value>0</value> <unit></unit> <description>Brake energy unit</description> </item>
+</array>
+
+<array name="AECG">
+<item index="1"> <value>0</value> <unit></unit> <description>Number of procedure</description> </item>
+<item index="2"> <value>0</value> <unit></unit> <description>Constraint datum flag (beginning or end of TORA)</description> </item>
+<item index="3"> <value>0</value> <unit></unit> <description>Number of constraint for procedure 1</description> </item>
+<item index="4"> <value>0</value> <unit></unit> <description>Type of constraint for procedure 1 (Static or dynamic)</description> </item>
+<item index="5"> <value>0</value> <unit></unit> <description>Reference for beginning of constraint for procedure 1</description> </item>
+<item index="6"> <value>0</value> <unit></unit> <description>Reference height for start of constraints for procedure 1</description> </item>
+<item index="7"> <value>0</value> <unit></unit> <description>Longitudinal distance to first constraint of procedure 1</description> </item>
+<item index="8"> <value>0</value> <unit></unit> <description>Altitude of first constraint of procedure 1</description> </item>
+<item index="9"> <value>0</value> <unit></unit> <description>Geometrical climb gradient of first constraint of procedure 1</description> </item>
+<item index="10"> <value>0</value> <unit></unit> <description>Longitudinal distance to second constraint of procedure 1</description> </item>
+<item index="11"> <value>0</value> <unit></unit> <description>Altitude of second constraint of procedure 1</description> </item>
+<item index="12"> <value>0</value> <unit></unit> <description>Geometrical climb gradient of second constraint of procedure 1</description> </item>
+</array>
+
+<element name="ACMDBI"> <value>C:\Airbus\PEP\Data\AD132A06</value> <description>Aircraft file</description> </element>
+<element name="MISCLA"> <value>C:\Airbus\PEP\Data\XD132A06.pre</value> <description>Neuronal file</description> </element>
+<element name="CDLFIL"> <value></value> <description>CDL file</description> </element>
+<element name="CERTIF"> <value>EASA</value> <description>Certification Basis</description> </element>
+<element name="FDCFGI"> <value>CONF 2</value> <description>Slat/Flap configuration</description> </element>
+<element name="CPDFIL"> <value>C:\Airbus\PEP\Data\CP32FA05_01.clsd</value> <description>CPDF file</description> </element>
+
+</case>
+</block>
+
+</IATA_SCAP_TAKEOFF_AND_LANDING_INPUT_INTERFACE>

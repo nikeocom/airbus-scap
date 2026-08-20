@@ -1,0 +1,254 @@
+:root {
+  color-scheme: light;
+  --bg: #eef2f7;
+  --panel: #ffffff;
+  --ink: #162033;
+  --muted: #657084;
+  --line: #d7deea;
+  --primary: #2258d3;
+  --primary-dark: #163f9c;
+  --ok: #138a45;
+  --warn: #b76b00;
+  --error: #c62828;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top left, #dce8ff, transparent 34rem), var(--bg);
+  color: var(--ink);
+}
+
+.shell {
+  width: min(1160px, calc(100vw - 32px));
+  margin: 0 auto;
+  padding: 32px 0;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr minmax(260px, 360px);
+  gap: 20px;
+  align-items: end;
+  margin-bottom: 20px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 10px;
+  font-size: clamp(34px, 6vw, 58px);
+  line-height: 0.95;
+}
+
+h2 {
+  margin-bottom: 16px;
+  font-size: 18px;
+}
+
+.lede {
+  max-width: 720px;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.lede code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #e4ecff;
+  color: var(--primary-dark);
+  font-size: 0.9em;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.grid.single {
+  grid-template-columns: 1fr;
+}
+
+.panel,
+.status-card {
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgb(28 44 73 / 10%);
+}
+
+.panel {
+  padding: 20px;
+}
+
+.status-card {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 18px;
+}
+
+.status-card p {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.status-dot {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--warn) 16%, transparent);
+}
+
+.status-dot.ok {
+  background: var(--ok);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+.status-dot.error {
+  background: var(--error);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--error) 16%, transparent);
+}
+
+.file-picker {
+  display: flex;
+  min-height: 96px;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  border: 1px dashed color-mix(in srgb, var(--primary) 55%, var(--line));
+  border-radius: 14px;
+  background: #f6f9ff;
+  color: var(--primary);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.file-picker.secondary {
+  background: #f8fbff;
+  color: var(--primary-dark);
+}
+
+.file-picker input {
+  display: none;
+}
+
+.meta {
+  display: grid;
+  gap: 10px;
+  margin: 18px 0 0;
+}
+
+.meta div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 10px;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0;
+}
+
+button {
+  border: 0;
+  border-radius: 999px;
+  padding: 11px 16px;
+  background: var(--primary);
+  color: white;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+button:disabled {
+  background: #aeb8cc;
+  cursor: not-allowed;
+}
+
+button:not(:disabled):hover {
+  background: var(--primary-dark);
+}
+
+.output-panel {
+  min-height: 360px;
+}
+
+.panel-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.badge {
+  border-radius: 999px;
+  padding: 6px 10px;
+  background: color-mix(in srgb, var(--ok) 12%, white);
+  color: var(--ok);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.badge.muted {
+  background: #edf1f7;
+  color: var(--muted);
+}
+
+.badge.error {
+  background: color-mix(in srgb, var(--error) 12%, white);
+  color: var(--error);
+}
+
+pre {
+  min-height: 280px;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  border-radius: 12px;
+  padding: 16px;
+  background: #101828;
+  color: #e6edf7;
+  font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (max-width: 780px) {
+  .hero,
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SCAP Local Web</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Portable SCAP rewrite &middot; pure C++ / WebAssembly</p>
+        <h1>Local Web Interface</h1>
+        <p class="lede">
+          Runs the real <code>scap_core</code> engine compiled to WebAssembly, entirely in your browser.
+          Load your aircraft performance <strong>Data</strong> folder and a SCAP input file to compute an actual result &mdash; nothing is replayed from golden files.
+        </p>
+      </div>
+      <div class="status-card">
+        <span class="status-dot" id="statusDot"></span>
+        <div>
+          <strong>Status</strong>
+          <p id="statusText">Loading engine&hellip;</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="panel">
+        <h2>1. Data folder</h2>
+        <label class="file-picker">
+          <span>Select the SCAP "Data" directory</span>
+          <input id="dataDirInput" type="file" webkitdirectory directory multiple>
+        </label>
+        <dl class="meta">
+          <div><dt>Files</dt><dd id="dataDirCount">Not loaded</dd></div>
+        </dl>
+      </article>
+
+      <article class="panel">
+        <h2>2. Input file</h2>
+        <label class="file-picker secondary">
+          <span>Load .IN / .xml</span>
+          <input id="inputFile" type="file" accept=".IN,.in,.xml,text/plain,text/xml,application/xml">
+        </label>
+        <dl class="meta">
+          <div><dt>File</dt><dd id="inputName">-</dd></div>
+          <div><dt>Format</dt><dd id="inputFormat">-</dd></div>
+          <div><dt>Cases</dt><dd id="inputCases">-</dd></div>
+        </dl>
+      </article>
+    </section>
+
+    <section class="toolbar">
+      <button id="runButton" disabled>Compute</button>
+      <button id="inspectInputButton" disabled>Inspect Input</button>
+      <button id="exportTextButton" disabled>Export Text</button>
+      <button id="exportXmlButton" disabled>Export XML</button>
+      <button id="clearButton">Clear</button>
+    </section>
+
+    <section class="panel output-panel">
+      <div class="panel-title">
+        <h2>Output</h2>
+        <span id="resultBadge" class="badge muted">No result</span>
+      </div>
+      <pre id="output">Waiting for the WebAssembly engine to load&hellip;</pre>
+    </section>
+  </main>
+
+  <script src="./scap_app.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

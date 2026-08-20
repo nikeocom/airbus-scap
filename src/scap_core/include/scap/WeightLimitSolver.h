@@ -39,6 +39,29 @@ inline bool isFiniteWeight(double weightKg)
     return std::isfinite(weightKg) && weightKg > 0.0;
 }
 
+// The value the original library stores for "no answer here". It initialises
+// the weight step below, and the obstacle solve returns it at every trial when
+// the bracket holds no solution.
+inline constexpr double NoSolutionSentinel = 1.0e10;
+
+struct WeightStep {
+    double deltaKg = NoSolutionSentinel;
+    // 1-based position of the constraint that binds first, 0 when none does.
+    // The original reports this as the limitation code.
+    int limitationCode = 0;
+};
+
+// Pick the change in weight that first makes one of the active constraints
+// bind, the way the original OCTOPUS dwcata_ routine does. Each constraint
+// contributes its margin at the current weight and the rate at which that
+// margin changes with weight, which the original measures by re-evaluating
+// 200 kg away (2 kg once close). Constraints whose margin does not grow with
+// weight take no part, matching dwcata_'s strict test against zero, and a
+// winner beyond 1e9 kg counts as nothing binding.
+WeightStep selectWeightStep(const double *marginsPerConstraint,
+                            const double *marginRatePerKg,
+                            int constraintCount);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

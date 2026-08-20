@@ -75,4 +75,33 @@ double WeightLimitSolver::solve(const WeightRootProblem &problem) const
     return solveRoot(problem);
 }
 
+WeightStep selectWeightStep(const double *marginsPerConstraint,
+                            const double *marginRatePerKg,
+                            int constraintCount)
+{
+    // dwcata_ refuses a winner past this and leaves the sentinel standing.
+    constexpr double kBindingStepCeilingKg = 1.0e9;
+
+    WeightStep step;
+    if (marginsPerConstraint == nullptr || marginRatePerKg == nullptr)
+        return step;
+
+    for (int index = 0; index < constraintCount; ++index) {
+        const double rate = marginRatePerKg[index];
+        if (!(rate > 0.0))
+            continue;
+        const double candidate = -marginsPerConstraint[index] / rate;
+        if (!std::isfinite(candidate) || !(candidate < step.deltaKg))
+            continue;
+        step.deltaKg = candidate;
+        step.limitationCode = index + 1;
+    }
+
+    if (step.deltaKg > kBindingStepCeilingKg) {
+        step.deltaKg = NoSolutionSentinel;
+        step.limitationCode = 0;
+    }
+    return step;
+}
+
 } // namespace scap

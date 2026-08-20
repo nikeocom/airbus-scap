@@ -219,6 +219,40 @@ During that solve every `biroot_` SAVE variable except `METHOD` reads zero, so
 this call is driven by arguments rather than through the `set*br_` API, and
 the update rule when two trials differ is not yet pinned down.
 
+## How the weight step is chosen
+
+The step is not a Newton correction on one residual, which is why searching
+for one never worked. `dwcata_` is 134 instructions and reads plainly. It
+takes a flag, two parallel arrays, a REAL to write the step into and an
+INTEGER to write an index into, and does this:
+
+    dW = 1e10
+    code = 0
+    for i = 1 .. N:
+        if B[i] <= 0: skip
+        t = -A[i] / B[i]
+        if t < dW: dW = t; code = i
+    if dW > 1e9: dW = 1e10
+
+`A[i]` is a constraint's margin at the current weight and `B[i]` is how fast
+that margin grows per kilogram, which is what `casnta_` measures by evaluating
+again 200 kg away, 2 kg once close. So the step is the distance to the nearest
+binding constraint under a linear model of all of them at once, and the index
+it writes out is the limitation code the report prints. Constraints whose
+margin does not grow with weight take no part: the comparison is against a
+literal zero, not a tolerance.
+
+The three constants come straight out of the binary at `GOT - 0x2574`,
+`-0x2578` and `-0x257c`: 1e10 as the starting value, 0 as the divisor test and
+1e9 as the ceiling past which the step is discarded and the sentinel stands.
+1e10 is the same "no answer" value the obstacle solve returns at every trial.
+
+Traced from the TEST_1 feasibility loop, `dwcata_` returned 11590.12 and then
+145.0454 — exactly the steps 63500 -> 75090.12 and 77856.35 -> 78001.40 that
+`setwai_` shows — with 45 as the winning index. Its output argument is only
+written during the call, so it reads as the previous step on entry; that is
+how the trace exposes it at all.
+
 ## The stages above the solver
 
 The same `setwai_` attribution separates the run into stages. Trial weights
@@ -229,17 +263,25 @@ step at a fixed offset — 200 kg for most of the run, 2 kg once close:
     77856.35  78056.35   78001.40  78201.40   78001.11  ...
     78774.50  78974.50   78755.41  78757.41   78755.37
 
-The outer sequence converges on 78755.37, the reported maximum take-off
-weight, and the whole loop sits under `siopta_` -> `balota_`, which is also
-the stage that re-runs after the V1 balance changes. Nothing in `resuta_`
-holds the next trial weight, so the update is computed rather than read back,
-and which residual it works on is still unread.
+Attributing each trial to a site inside its driver separates the stages, and
+corrects an earlier reading of this file: `siopta_` and `balota_` are each
+entered exactly three times, so neither is the loop. The iteration is in
+`feasta_`, whose body runs from `+0x2f4` to the backward jump at `+0xb1e` and
+holds the evaluation at `+0x356`, the sensitivity at `+0x67a` and the step at
+`+0x6ce`. It converges 63500 -> 75090.12 -> 77856.35 -> 78001.40 -> 78001.11.
+`sticta_` then refines, and `balota_` is a straight run of phases that ends at
+78755.37, the reported maximum take-off weight. The searches that follow —
+the FSG solve under `fistta_`, the obstacle solve at `siopta_+0xaa9` and the
+V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- The residual the `siopta_`/`balota_` loop drives, and where its probe offset
-  (200 kg, then 2 kg) is set.
+- What fills `casnta_`'s margin and rate arrays, constraint by constraint.
+  `dwcata_` consumes them but does not build them, and the index it returned
+  in the traced run, 45, says there are at least that many. Until the array
+  layout is known the limitation code cannot be mapped to a name.
+- Where the 200 kg probe offset is set, and what switches it to 2 kg.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible
   marker, and the other was not observed with its state populated.

@@ -704,6 +704,39 @@ TEST_CASE(replaysBirootFirstSegmentIteration)
     }
 }
 
+TEST_CASE(selectsWeightStepTheWayDwcataDoes)
+{
+    // The first step of the traced TEST_1 feasibility loop: from 63500 kg the
+    // original moved by 11590.12 kg, and it reported constraint 45 as the one
+    // that bound. The trace fixes the ratio of that constraint's margin to its
+    // rate, not the two separately, so the rate here is arbitrary. Slot 1
+    // carries a margin of -0.26999 with a rate of zero, which dwcata_ skips
+    // outright rather than dividing by.
+    constexpr double kTracedStepKg = 11590.12;
+    std::vector<double> margins(45, 0.0);
+    std::vector<double> rates(45, 0.0);
+    margins[0] = -0.26999;
+    rates[44] = 0.27;
+    margins[44] = -kTracedStepKg * rates[44];
+    rates[20] = 1.0;
+    margins[20] = -30000.0;
+
+    const scap::WeightStep step =
+        scap::selectWeightStep(margins.data(), rates.data(),
+                               static_cast<int>(margins.size()));
+    QCOMPARE(step.limitationCode, 45);
+    QVERIFY(std::fabs(step.deltaKg - kTracedStepKg) < 0.01);
+
+    // A margin that already grows past every constraint leaves the sentinel in
+    // place, which is how the original says nothing binds.
+    std::vector<double> none(4, -1.0);
+    std::vector<double> flat(4, 0.0);
+    const scap::WeightStep idle =
+        scap::selectWeightStep(none.data(), flat.data(), 4);
+    QCOMPARE(idle.limitationCode, 0);
+    QCOMPARE(idle.deltaKg, scap::NoSolutionSentinel);
+}
+
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)
 {
     scap::BrakeEnergySolver solver;

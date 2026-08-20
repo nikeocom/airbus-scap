@@ -1,0 +1,17 @@
+# i386 image with the tooling needed to trace the original OCTOPUS library.
+# Built once and reused, so runs do not re-install packages every time.
+#
+# The slim base has no CA bundle and plain HTTP to the Debian mirror is
+# blocked here, so the host bundle is copied in to let apt use https.
+# Prepare it with:  cp /etc/ssl/cert.pem oracle/ca-bundle.crt
+FROM i386/debian:bookworm-slim
+
+COPY ca-bundle.crt /etc/ssl/certs/ca-certificates.crt
+
+RUN sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update -qq \
+    && apt-get install -y -qq --no-install-recommends \
+        gcc libc6-dev gdb binutils python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /work

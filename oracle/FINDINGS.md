@@ -17,6 +17,12 @@ python3 scripts/trace.py from oracle/run/traces/TEST_1.trace wflita_
 
 ## The weight iteration is `biroot_`, and it is plain false position
 
+The solve traced below is the one that produces `WEIGHT LIMITED BY FSG`. Its
+answer is close enough to `FIELD LENGTH LIMITED WEIGHT` in TEST_1 (84828.508
+against 84828.891) to be mistaken for it; TEST_2 separates them cleanly
+(83438.555 against 81080.406), and the solver's last trial matches the FSG
+figure exactly in both.
+
 `biroot_` is a self-contained root solver (0x96e9a, 3446 bytes). Nothing calls
 it directly and it has no relocation, so it is reached through a function
 pointer; a stack scan at the residual call shows the chain
@@ -56,16 +62,17 @@ currently bracket `Y0`:
 
     x = xa + (Y0 - ya) * (xb - xa) / (yb - ya)
 
-Replaying that formula in single precision reproduces all five trials to the
-last digit printed by the trace. There is no bisection safeguard, so the upper
-endpoint never moves and the bracket width does not shrink — convergence has
-to be judged on the step, and it is: after trial 5 the next point lands
-0.375 kg away, which is inside `PRECIX`, and the solver returns that
-interpolated weight without ever evaluating it. That value, 84828.88, is what
-the run reports as `FIELD LENGTH LIMITED WEIGHT` (84828.891).
+Replaying that formula in single precision reproduces every trial to the last
+digit printed by the trace. There is no bisection safeguard, so the upper
+endpoint never moves and the bracket width does not shrink; convergence is
+judged on the ordinate instead. Trial 5 lands at 1797.777, which is within
+`PRECIY` of 1798, and the solver stops there and reports that trial — 84828.51,
+printed as `WEIGHT LIMITED BY FSG` (84828.508). TEST_2 behaves the same way
+and stops at 83438.56 against a printed 83438.555. So the answer is always a
+weight the residual was actually evaluated at, never an extrapolation.
 
 This is implemented in `WeightLimitSolver` and pinned by the
-`replaysBirootFieldLengthIteration` test.
+`replaysBirootFirstSegmentIteration` test, which replays both runs.
 
 ## The residual: `wflita_`
 
@@ -110,11 +117,45 @@ Matching the final values against the reference `.OUT` identifies:
 Codes 2, 4, 5, 6, 8, 9 carry speeds in m/s; 21 and 22 carry gradients as
 fractions. About 25 codes are in use, up to 48.
 
-## Still open
+## Where the target comes from
 
 `Y0` is 1798 for both TEST_1 and TEST_2 even though their runways, elevations
 and atmospheres differ, and it does not move when TORA, TODA, ASDA, the
-obstacle distance or the slope are changed. It is not a float constant
-anywhere in the library image or the aircraft data files. `ouprta_` sets it
-with `setybr_` from the negated field at offset 0x74 of a structure, so the
-next step is to identify that structure rather than to guess at the number.
+obstacle distance or the slope are changed. Following it back through the
+relocations that name the GOT slots:
+
+    ouprta_:  Y0 = -CALCTA(30)                  (setybr_)
+    incota_:  CALCTA(30) = -AFMLIM(2)
+    AFMLIM is filled from the aircraft's .LIM file
+
+`calcta_` is the active constraint vector, 408 reals, with upper bounds stored
+negated. Watching it during a run identifies entries directly against the
+inputs and against the `.LIM` file of the aircraft:
+
+| index | TEST_1 | TEST_2 | source |
+| --- | --- | --- | --- |
+| 0 | -1.4 | -1.4 | `V2VSMX` max 1.400 |
+| 1 | 1.13001 | 1.13001 | `V2VSMN` 1.130 |
+| 2, 17 | -4099.9 | -3419.9 | ASDA |
+| 3, 12, 13, 18 | -3699.9 | -3219.9 | TODA / TORA |
+| 4, 5 | -100.574 | -100.574 | `TIRSPE` 195.520 kt |
+| 19 | 0.84 | 0.84 | `V1VRMN` 0.840 |
+| 24 | 457.3 | 457.3 | `TUSTVA` 1500 ft |
+| 29 | -1798 | -1798 | `AFMLIM(2)`, the target of this solve |
+
+The same value reaches the performance engine doubled: `insita_` calls
+`slenpe_` with `2 * AFMLIM(2)` = 3596. What quantity 1798 measures is still
+open — it is not in the `.LIM` file, nor a float constant in the library image
+or the data files, so it is computed while `afmlim_` is filled.
+
+## Still open
+
+- What `AFMLIM(2)` is, and which routine computes it.
+- Which bracket `ouprta_` hands to the solve: `XLOW` is the run's own maximum
+  take-off weight, so this solve is reporting a limit rather than finding the
+  weight, and the earlier stages that establish the MTOW are still unread.
+- The remaining `calcta_` entries, and whether its index really is the
+  limitation code printed in the report. Index 18 holding TODA fits the code
+  19 that TEST_1 and TEST_2 both print, but TEST_2's second code, 6, points at
+  the tyre-speed entry while the report shows tyre speed as non-limiting, so
+  the mapping is not established.

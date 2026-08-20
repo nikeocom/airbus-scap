@@ -35,22 +35,26 @@ double solveRoot(const WeightRootProblem &problem)
     // biroot_ interpolates between whichever endpoints currently bracket the
     // target and never falls back to bisection, so one side typically stays
     // put and the bracket width does not shrink. Convergence is therefore
-    // judged on the step, not on the bracket.
-    const double tolerance = std::max(problem.weightToleranceKg, 1.0e-6);
-    double previous = lower;
+    // judged on the trial itself, not on the bracket.
+    const double weightTolerance = std::max(problem.weightToleranceKg, 1.0e-6);
+    double previous = std::numeric_limits<double>::quiet_NaN();
     for (int iteration = 0; iteration < 100; ++iteration) {
         const double candidate = (lower * upperResidual - upper * lowerResidual)
             / (upperResidual - lowerResidual);
         if (!std::isfinite(candidate))
             return std::numeric_limits<double>::quiet_NaN();
-        if (std::fabs(candidate - previous) <= tolerance)
-            return candidate;
+        // A step this small cannot move the answer, so keep the trial whose
+        // residual is known rather than reporting an unevaluated weight.
+        if (std::isfinite(previous)
+            && std::fabs(candidate - previous) <= weightTolerance) {
+            return previous;
+        }
 
         const double residual =
             problem.valueAtWeight(candidate) - problem.targetValue;
         if (!std::isfinite(residual))
             return std::numeric_limits<double>::quiet_NaN();
-        if (residual == 0.0)
+        if (std::fabs(residual) <= problem.valueTolerance)
             return candidate;
         if (std::signbit(residual) == std::signbit(lowerResidual)) {
             lower = candidate;

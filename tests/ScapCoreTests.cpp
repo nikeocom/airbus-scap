@@ -630,53 +630,78 @@ TEST_CASE(solvesWeightLimitRootsByBisection)
     QVERIFY(std::isnan(solver.solve(problem)));
 }
 
-TEST_CASE(replaysBirootFieldLengthIteration)
-{
-    // Recorded from the original library: the TEST_1 field-length solve, with
-    // biroot_ driving wflita_ over the bracket [XLOW, XUP] towards Y0 = 1798.
-    // Every trial weight below is an abscissa the original actually evaluated,
-    // so replaying the residual through them reproduces its exact iteration.
-    static const double weights[] = {78755.3672, 82967.3359, 84351.6953,
-                                     84752.9375, 84822.8516, 84828.5078,
-                                     86163.8281};
-    static const double distances[] = {752.306274, 1191.74951, 1572.31506,
-                                       1756.62195, 1794.64014, 1797.77661,
-                                       2591.5835};
-    constexpr std::size_t sampleCount = sizeof(weights) / sizeof(weights[0]);
+// One recorded run of the original biroot_ solve for WEIGHT LIMITED BY FSG:
+// the bracket it started from, the trial weights it evaluated in order with
+// their residuals, and the weight the run went on to report. Sorted samples
+// let the replay interpolate the residual between the recorded points.
+struct BirootRun {
+    const char *name;
+    std::vector<std::pair<double, double>> samples;
+    std::vector<double> trials;
+    double reportedWeightKg;
+};
 
-    std::vector<double> visited;
-    scap::WeightLimitSolver solver;
-    scap::WeightRootProblem problem;
-    problem.lowerWeightKg = weights[0];
-    problem.upperWeightKg = weights[sampleCount - 1];
-    problem.targetValue = 1798.0;
-    problem.weightToleranceKg = 1.0;
-    problem.valueAtWeight = [&visited](double weight) {
-        visited.push_back(weight);
-        for (std::size_t i = 1; i < sampleCount; ++i) {
-            if (weight <= weights[i]) {
-                const double span = weights[i] - weights[i - 1];
-                const double share = (weight - weights[i - 1]) / span;
-                return distances[i - 1]
-                    + share * (distances[i] - distances[i - 1]);
-            }
-        }
-        return distances[sampleCount - 1];
+TEST_CASE(replaysBirootFirstSegmentIteration)
+{
+    // biroot_ drives wflita_ over [XLOW, XUP] towards Y0 = 1798 with
+    // PRECIX = PRECIY = 1. Both cases stop on the ordinate: the first trial
+    // whose residual lands within 1 of the target is the answer, and it is
+    // exactly what the run prints as WEIGHT LIMITED BY FSG.
+    const std::vector<BirootRun> runs = {
+        {"TEST_1",
+         {{78755.3672, 752.306274},
+          {82967.3359, 1191.74951},
+          {84351.6953, 1572.31506},
+          {84752.9375, 1756.62195},
+          {84822.8516, 1794.64014},
+          {84828.5078, 1797.77661},
+          {86163.8281, 2591.5835}},
+         {82967.3359, 84351.6953, 84752.9375, 84822.8516, 84828.5078},
+         84828.508},
+        {"TEST_2",
+         {{74012.4688, 589.75122},
+          {80492.9922, 1011.51178},
+          {82638.6953, 1459.01355},
+          {83291.6641, 1716.35730},
+          {83434.6016, 1795.73584},
+          {83438.5625, 1798.10700},
+          {84860.0156, 2612.19873}},
+         {80492.9922, 82638.6953, 83291.6641, 83434.6016, 83438.5625},
+         83438.555},
     };
 
-    const double solved = solver.solve(problem);
+    for (const BirootRun &run : runs) {
+        std::vector<double> visited;
+        scap::WeightLimitSolver solver;
+        scap::WeightRootProblem problem;
+        problem.lowerWeightKg = run.samples.front().first;
+        problem.upperWeightKg = run.samples.back().first;
+        problem.targetValue = 1798.0;
+        problem.weightToleranceKg = 1.0;
+        problem.valueTolerance = 1.0;
+        problem.valueAtWeight = [&](double weight) {
+            visited.push_back(weight);
+            const auto &samples = run.samples;
+            for (std::size_t i = 1; i < samples.size(); ++i) {
+                if (weight <= samples[i].first) {
+                    const double span = samples[i].first - samples[i - 1].first;
+                    const double share = (weight - samples[i - 1].first) / span;
+                    return samples[i - 1].second
+                        + share * (samples[i].second - samples[i - 1].second);
+                }
+            }
+            return samples.back().second;
+        };
 
-    // Two bracket probes, then exactly the five interior trials the original
-    // made: false position without a bisection safeguard.
-    QCOMPARE(visited.size(), std::size_t{7});
-    const double expectedTrials[] = {82967.3359, 84351.6953, 84752.9375,
-                                     84822.8516, 84828.5078};
-    for (std::size_t i = 0; i < 5; ++i)
-        QVERIFY(std::fabs(visited.at(i + 2) - expectedTrials[i]) < 0.05);
+        const double solved = solver.solve(problem);
 
-    // The original stops on the step, not on the bracket, and returns the
-    // interpolated weight it never evaluated.
-    QVERIFY(std::fabs(solved - 84828.883) < 0.05);
+        // Two bracket probes, then exactly the trials the original made:
+        // false position with no bisection safeguard.
+        QCOMPARE(visited.size(), run.trials.size() + 2);
+        for (std::size_t i = 0; i < run.trials.size(); ++i)
+            QVERIFY(std::fabs(visited.at(i + 2) - run.trials.at(i)) < 0.05);
+        QVERIFY(std::fabs(solved - run.reportedWeightKg) < 0.05);
+    }
 }
 
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)

@@ -14,16 +14,21 @@ struct WeightRootProblem {
     double lowerWeightKg = 37000.0;
     double upperWeightKg = 90000.0;
     double targetValue = 0.0;
-    // The original solver works to a whole kilogram (biroot_$PRECIX = 1).
+    // biroot_$PRECIX: convergence on the step in weight.
     double weightToleranceKg = 1.0;
+    // biroot_$PRECIY: convergence on how close the quantity is to the target.
+    // This is what actually ends the original's iterations; it is in the units
+    // of the quantity being solved, so it belongs to the caller.
+    double valueTolerance = 0.0;
 };
 
 // Solve quantity(weight) == targetValue the way the original OCTOPUS biroot_
 // routine does with METHOD = 2: plain false position between the two bracket
-// endpoints, no bisection safeguard, stopping once a step moves the weight by
-// no more than weightToleranceKg and returning that interpolated weight
-// without evaluating it. Returns NaN when the callback is missing, the bracket
-// is invalid, or the residual does not change sign at the endpoints.
+// endpoints, with no bisection safeguard. The answer is always a weight the
+// residual was actually evaluated at — the traced runs stop as soon as a trial
+// lands within valueTolerance of the target and report that trial. Returns NaN
+// when the callback is missing, the bracket is invalid, or the residual does
+// not change sign at the endpoints.
 class WeightLimitSolver {
 public:
     double solve(const WeightRootProblem &problem) const;

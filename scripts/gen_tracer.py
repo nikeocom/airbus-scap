@@ -36,16 +36,54 @@ RUNTIME = r"""
 #define ARGS_MAX 6
 
 static void trace_segv(int signal);
+void scap_trace_trampoline(void);
 
 static const char *const trace_names[] = {
 @NAMES@
 };
 #define TRACE_COUNT (sizeof(trace_names) / sizeof(trace_names[0]))
 
+/* Link-time address of the first traced routine. Resolving it at run time
+ * gives the load bias, which turns any address from the symbol table into a
+ * usable pointer -- including the module statics, which are not exported. */
+static const unsigned long trace_first_link = @FIRSTLINK@UL;
+static unsigned long trace_bias;
+
+/* Fortran COMMON / SAVE variables to print alongside the watched routine. */
+struct trace_watch {
+    const char *name;
+    unsigned long link;
+    char kind;
+    int count;
+};
+
+static const struct trace_watch trace_watches[] = {
+@WATCHES@
+};
+#define WATCH_COUNT (sizeof(trace_watches) / sizeof(trace_watches[0]))
+static const char *const trace_watch_on = @WATCHON@;
+
+/* Routines whose result is worth seeing. Fortran subroutines write through
+ * their arguments, but REAL FUNCTIONs return in st(0), which is only visible
+ * on the way out, so those are given a return hook. */
+static const unsigned char trace_returns[] = {
+@RETURNS@
+};
+
+struct trace_frame {
+    void *address;
+    int index;
+};
+
+#define SHADOW_MAX 256
+static struct trace_frame trace_shadow[SHADOW_MAX];
+static int trace_shadow_depth;
+
 static void *trace_real[TRACE_COUNT];
 static FILE *trace_log;
 static int trace_depth;
 static int trace_args = ARGS_MAX;
+static int trace_bias_known;
 static const char *trace_only;
 
 static void trace_open(void)
@@ -136,11 +174,38 @@ static void trace_arg(const void *p)
     }
 }
 
+static void trace_dump_watches(const char *when)
+{
+    if (!WATCH_COUNT || !trace_bias)
+        return;
+    for (size_t w = 0; w < WATCH_COUNT; ++w) {
+        const struct trace_watch *watch = &trace_watches[w];
+        const void *base = (const void *)(trace_bias + watch->link);
+        fprintf(trace_log, "  %s %s =", when, watch->name);
+        for (int n = 0; n < watch->count; ++n) {
+            if (watch->kind == 'i') {
+                int value;
+                memcpy(&value, (const char *)base + 4 * n, sizeof value);
+                fprintf(trace_log, " %d", value);
+            } else if (watch->kind == 'd') {
+                double value;
+                memcpy(&value, (const char *)base + 8 * n, sizeof value);
+                fprintf(trace_log, " %.10g", value);
+            } else {
+                float value;
+                memcpy(&value, (const char *)base + 4 * n, sizeof value);
+                fprintf(trace_log, " %.9g", (double)value);
+            }
+        }
+        fputc('\n', trace_log);
+    }
+}
+
 /* Called by every stub. Returns the real routine so the stub can jump to it.
  * Hidden on purpose: an i386 PLT call needs %ebx to hold the GOT pointer,
  * which a hand-written stub does not set up, so the call must be direct. */
 __attribute__((visibility("hidden")))
-void *scap_trace_enter(int index, void **args)
+void *scap_trace_enter(int index, void **args, void *caller)
 {
     if (!trace_log)
         trace_open();
@@ -150,15 +215,74 @@ void *scap_trace_enter(int index, void **args)
             fprintf(trace_log, "!! unresolved %s\n", trace_names[index]);
             abort();
         }
+        /* The library is PIC, so return addresses only become meaningful once
+         * the load bias is known. Any resolved routine reveals it, and the
+         * first line of the log carries it for the post-processing step. */
+        if (!trace_bias_known) {
+            trace_bias_known = 1;
+            fprintf(trace_log, "# bias-probe %s runtime=%p\n",
+                    trace_names[index], trace_real[index]);
+            void *first = dlsym(RTLD_NEXT, trace_names[0]);
+            if (first)
+                trace_bias = (unsigned long)first - trace_first_link;
+        }
     }
     if (trace_selected(trace_names[index])) {
-        fprintf(trace_log, "%*s%s", trace_depth * 2, "", trace_names[index]);
+        fprintf(trace_log, "%*s%s @%p", trace_depth * 2, "", trace_names[index], caller);
         for (int a = 0; a < trace_args; ++a)
             trace_arg(args[a]);
         fputc('\n', trace_log);
     }
+    if (trace_watch_on && strcmp(trace_watch_on, trace_names[index]) == 0)
+        trace_dump_watches("enter");
+    /* Redirect the return through the trampoline by rewriting the return
+     * address the stub was entered with; args - 1 is that slot. */
+    if (trace_returns[index] && trace_shadow_depth < SHADOW_MAX) {
+        void **slot = args - 1;
+        trace_shadow[trace_shadow_depth].address = *slot;
+        trace_shadow[trace_shadow_depth].index = index;
+        ++trace_shadow_depth;
+        *slot = (void *)scap_trace_trampoline;
+    }
     return trace_real[index];
 }
+
+struct trace_result {
+    double st0;
+    int eax;
+    int edx;
+};
+
+__attribute__((visibility("hidden")))
+void *scap_trace_return(struct trace_result *result)
+{
+    struct trace_frame frame = trace_shadow[--trace_shadow_depth];
+    fprintf(trace_log, "= %s -> st0=%.9g eax=%d\n",
+            trace_names[frame.index], result->st0, result->eax);
+    if (trace_watch_on && strcmp(trace_watch_on, trace_names[frame.index]) == 0)
+        trace_dump_watches("leave");
+    return frame.address;
+}
+
+/* Preserves st(0) with a non-popping store, and eax/edx, so the traced
+ * routine's result reaches its real caller untouched. */
+asm(".text\n"
+    ".globl scap_trace_trampoline\n"
+    ".hidden scap_trace_trampoline\n"
+    "scap_trace_trampoline:\n"
+    "  subl $16, %esp\n"
+    "  movl %eax, 8(%esp)\n"
+    "  movl %edx, 12(%esp)\n"
+    "  fstl (%esp)\n"
+    "  movl %esp, %eax\n"
+    "  pushl %eax\n"
+    "  call scap_trace_return\n"
+    "  addl $4, %esp\n"
+    "  movl %eax, %ecx\n"
+    "  movl 8(%esp), %eax\n"
+    "  movl 12(%esp), %edx\n"
+    "  addl $16, %esp\n"
+    "  jmp *%ecx\n");
 """
 
 # The stub keeps the stack untouched for the real routine: it pushes the
@@ -169,22 +293,29 @@ asm(".text\n"
     ".globl @NAME@\n"
     ".type @NAME@,@function\n"
     "@NAME@:\n"
+    "  movl (%esp), %edx\n"
     "  leal 4(%esp), %eax\n"
+    "  pushl %edx\n"
     "  pushl %eax\n"
     "  pushl $@INDEX@\n"
     "  call scap_trace_enter\n"
-    "  addl $8, %esp\n"
+    "  addl $12, %esp\n"
     "  jmp *%eax\n");
 """
 
 
-def load_symbols() -> list[str]:
+def load_symbols() -> tuple[list[str], dict[str, int]]:
+    """Routine names, plus link-time addresses of every symbol in the table."""
     names = []
+    addresses: dict[str, int] = {}
     for line in SYMBOLS.read_text(errors="replace").splitlines():
         parts = line.split()
-        if len(parts) == 3 and parts[1] in ("T", "t") and parts[2].endswith("_"):
+        if len(parts) != 3:
+            continue
+        addresses[parts[2]] = int(parts[0], 16)
+        if parts[1] in ("T", "t") and parts[2].endswith("_"):
             names.append(parts[2])
-    return names
+    return names, addresses
 
 
 def main() -> int:
@@ -192,26 +323,54 @@ def main() -> int:
     parser.add_argument("--tags", nargs="*", default=[], help="two-letter routine tags, e.g. ta mo ne")
     parser.add_argument("--symbols", nargs="*", default=[], help="explicit symbol names")
     parser.add_argument("--exclude", nargs="*", default=[], help="symbols to leave untraced")
+    parser.add_argument("--returns", nargs="*", default=[],
+                        help="REAL FUNCTIONs whose st(0) result should also be logged")
+    parser.add_argument("--watch", nargs="*", default=[],
+                        help="module statics to dump, as NAME[:kind[:count]] with kind i/f/d")
+    parser.add_argument("--watch-on", help="routine whose calls trigger the watch dump")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
 
-    available = set(load_symbols())
+    routines, addresses = load_symbols()
+    available = set(routines)
     selected: list[str] = []
     for name in sorted(available):
         if name in args.exclude:
             continue
         tag = name[-3:-1]
-        if tag in args.tags or name in args.symbols:
+        if tag in args.tags or name in args.symbols or name in args.returns:
             selected.append(name)
-    for name in args.symbols:
+    for name in args.symbols + args.returns:
         if name not in available:
             raise SystemExit(f"unknown symbol: {name}")
 
     if not selected:
         raise SystemExit("no symbols selected")
 
+    watches = []
+    for spec in args.watch:
+        fields = spec.split(":")
+        name = fields[0]
+        kind = fields[1] if len(fields) > 1 else "f"
+        count = int(fields[2]) if len(fields) > 2 else 1
+        if name not in addresses:
+            raise SystemExit(f"unknown static: {name}")
+        watches.append(f'    {{"{name}", 0x{addresses[name]:x}UL, \'{kind}\', {count}}},')
+    if not watches:
+        watches.append('    {"", 0UL, \'f\', 0},')
+
     names_block = "\n".join(f'    "{name}",' for name in selected)
-    parts = [RUNTIME.replace("@NAMES@", names_block)]
+    returns_block = "\n".join(
+        f"    {1 if name in args.returns else 0},  /* {name} */" for name in selected
+    )
+    watch_on = f'"{args.watch_on}"' if args.watch_on else "NULL"
+    parts = [
+        RUNTIME.replace("@NAMES@", names_block)
+        .replace("@RETURNS@", returns_block)
+        .replace("@WATCHES@", "\n".join(watches))
+        .replace("@WATCHON@", watch_on)
+        .replace("@FIRSTLINK@", f"0x{addresses[selected[0]]:x}")
+    ]
     for index, name in enumerate(selected):
         parts.append(STUB.replace("@NAME@", name).replace("@INDEX@", str(index)))
 

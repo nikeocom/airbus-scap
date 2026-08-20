@@ -1,0 +1,53 @@
+#pragma once
+
+#include <vector>
+
+namespace scap {
+
+// The order in which the original OCTOPUS molita_ routine examines the
+// constraint vector. It is not the vector's own order and it is not sorted:
+// molita_ builds this list at run time from thirty-five immediate stores, so
+// it is a fixed ranking of which limitation gets reported first when several
+// are equally tight. Entries are 1-based positions in the constraint vector.
+extern const int LimitationPriorityOrder[35];
+
+// molita_ ranks only this many constraints. The vector is longer, and the
+// constraints past this point are reported through other paths, so their
+// closeness is never computed.
+inline constexpr int RankedConstraintCount = 43;
+
+struct LimitationLists {
+    // Constraints the aeroplane is sitting on, tightest priority first.
+    std::vector<int> active;
+    // Constraints it is not on but is near. The original reports these
+    // separately so the crew can see what would bind next.
+    std::vector<int> close;
+};
+
+// Measure how close each constraint is to its bound, as molita_ does: the
+// margin divided by the bound, so the result is dimensionless and constraints
+// in different units can be compared. Where the bound is too small to divide
+// by, the margin is scaled by a fixed divisor instead, except at position 11,
+// which is scaled up rather than down. Positions 39 and 41 always take that
+// same fixed divisor even though their bounds are usable.
+//
+// margins and bounds are 0-based arrays, read as the 1-based constraint vector
+// the original works with. Entries past RankedConstraintCount come back zero.
+std::vector<double> relativeMargins(const double *margins,
+                                    const double *bounds,
+                                    int constraintCount);
+
+// Split the constraints into the ones that bind and the ones that nearly do,
+// walking LimitationPriorityOrder and comparing each relative margin against
+// the original's two thresholds. Each list stops at ten entries; once the
+// active list is full, further binding constraints fall through to the close
+// list, which is what molita_ does.
+//
+// seedFromScan is the constraint the report writer's own scan turned up. The
+// original puts it at the head of the active list ahead of everything the
+// priority walk finds, and it can name a constraint the priority order does
+// not cover at all. Pass 0 for none.
+LimitationLists selectLimitations(const std::vector<double> &relativeMargin,
+                                  int seedFromScan = 0);
+
+} // namespace scap

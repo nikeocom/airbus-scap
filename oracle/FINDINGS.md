@@ -303,13 +303,21 @@ fixed priority order rather than data. In full:
 11 12 23 25 22 24 31 32 33 34 30 29
 ```
 
-`MARREL` is filled first: for each constraint the routine forms
-`|margin / bound|`, except at slot 11, where it multiplies by a constant
-instead of dividing, and at slots 39 and 41, which divide by a different
-constant than the rest. `molita_` then walks `LISCON` in order, and for each
-entry compares that constraint's relative margin against two thresholds: below
-the first it joins `ACTCON`, and between the two it joins `CLOCON`. Each list
-caps at ten entries.
+`MARREL` is filled first, over positions 1 to 43 only. For each constraint the
+routine forms `|margin / bound|`, which makes constraints in different units
+comparable. When the bound is smaller than 1e-4 it cannot divide, and falls
+back to `|margin / 10|`, except at position 11, where it scales the other way
+with `|margin * 50|`. Positions 39 and 41 always take the fallback divisor even
+though their bounds, both 0.01, are perfectly usable.
+
+`molita_` then walks `LISCON` in order and compares each constraint's relative
+margin against two thresholds: below 0.001 it joins `ACTCON`, between 0.001
+and 0.01 it joins `CLOCON`. Each list caps at ten entries, and once `ACTCON`
+is full the overflow goes to `CLOCON`.
+
+All five constants come from the literal pool next to the routine. Replaying
+four recorded calls through this rule reproduces every one of the 180 `MARREL`
+entries and both output lists exactly, so the selection is settled.
 
 `ACTCON` does not start empty. If the second word of `colita_` is odd,
 `molita_` seeds `ACTCON[0]` from `colita_[0]` and begins filling at index one.

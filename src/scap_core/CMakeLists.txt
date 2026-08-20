@@ -13,6 +13,7 @@ add_library(scap_core STATIC
     src/GoldenHarness.cpp
     src/Interpolation.cpp
     src/Json.cpp
+    src/LimitationSelector.cpp
     src/PerformanceDataLoader.cpp
     src/PrecalcNetwork.cpp
     src/ScapDataResolver.cpp

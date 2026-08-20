@@ -4,6 +4,7 @@
 #include "scap/ConfigValidator.h"
 #include "scap/AircraftDataIndex.h"
 #include "scap/BrakeEnergySolver.h"
+#include "scap/LimitationSelector.h"
 #include "scap/WeightLimitSolver.h"
 #include "scap/DataFormatParser.h"
 #include "scap/DataInventory.h"
@@ -771,6 +772,110 @@ TEST_CASE(selectsWeightStepTheWayDwcataDoes)
                                static_cast<int>(flat.size()));
     QCOMPARE(idle.limitationCode, 0);
     QCOMPARE(idle.deltaKg, scap::NoSolutionSentinel);
+}
+
+// Two calls into molita_ recorded from TEST_1, one per report field: the
+// constraint margins and the bounds from calcta_ it was handed, the relative
+// closeness it computed, and the two lists it came out with. The first call
+// carries a seed of 45 that the priority order cannot produce on its own,
+// because ouprta_ found it with its own scan; the second is the one that
+// leaves a constraint in the close list rather than the active one.
+struct MolitaCall {
+    const char *name;
+    std::vector<double> margins;
+    std::vector<double> bounds;
+    std::vector<double> relative;
+    int seed;
+    std::vector<int> active;
+    std::vector<int> close;
+};
+
+TEST_CASE(ranksLimitationsTheWayMolitaDoes)
+{
+    const std::vector<MolitaCall> calls = {
+        {"first report field, seeded from the scan",
+         {-0.224473715, -0.0455162525, -1798.91968, -1527.0166, -14.8280563, -16.8948746,
+          -20.3300591, -19.9443092, -2.77299333, -1e+10, -0.00997995399, -0.00905167125,
+          -738.70874, -832.211426, 0, -0.0734698176, -23.3958549, -1477.34131, -1509.69385,
+          -0.160000026, 0, -1e+10, -0.0168613121, -1e+10, -597.5177, -1e+10, -1e+10,
+          -102.429184, -0.60225445, -1045.69373, -0.523593724, -0.523593724, -0.523593724,
+          -1e+10, -25.1697845, -9999920, -9999920, -10000078, -81.8727417, -10000078,
+          -81.8727417, -916.436096, -82.5639267, -1e+10, -0.0153007507},
+         {-1.39999998, 1.13001001, -4099.8999, -3699.8999, -100.574165, -100.574165, 59.1235008,
+          61.9384346, 0, 0, 4.99999987e-06, 0.0240003932, -3699.8999, -3699.8999, -0.999949992,
+          -0.999949992, 55.2006798, -4099.8999, -3699.8999, 0.839999974, -1, 0.00200000009,
+          0.0120044248, 0.0120044248, 457.300018, 49.8854752, 0, -100, 0.101000004, -1798,
+          -0.523593724, -0.523593724, -0.523593724, 17.0065899, -110.595551, -9999999,
+          0.00999999978, -0.00999999978, 0.00999999978, -9999999, 0.00999999978, -999, 0,
+          10.7180004, 10.7180004},
+         {0.160338372, 0.0402795114, 0.438771605, 0.412718356, 0.147434041, 0.167984232,
+          0.343857497, 0.322002143, 0.277299345, 1e+09, 0.498997688, 0.37714678, 0.199656412,
+          0.224928096, 0, 0.0734734908, 0.423832744, 0.360335946, 0.408036411, 0.190476224, 0,
+          4.99999991e+12, 1.40459144, 8.33026195e+11, 1.30662072, 200459152, 1e+09, 1.02429187,
+          5.96291494, 0.581587195, 1, 1, 1, 588007360, 0.227584064, 0.999992073, 999992000,
+          1.00000781e+09, 8.18727398, 1.00000787, 8.18727398, 0.917353451, 8.25639248, 0, 0},
+         45, {15}, {}},
+        {"third report field, which fills the close list",
+         {0, 0, -1423.91333, -1158.17358, -212.81926, -214.746674, -23.7737694, -23.2433739,
+          -2.9524138, -1e+10, -1e+10, -0.048773855, -355.531982, -454.376465, -1.89132798,
+          -1.96592355, -25.7192497, -4.96435547, -577.604248, -0.144102097, -0.0158979297,
+          -1e+10, -1e+10, -1e+10, -1e+10, -1e+10, -1e+10, -102.284538, -0.368039936,
+          -0.0122070312, -0.523593724, -0.523593724, -0.523593724, -1e+10, -22.4471893,
+          -9999917, -9999916, -10000082, -85.1718063, -10000082, -85.1718063, -913.110474,
+          -85.8895493, 0, 0},
+         {-1.17552626, 1.17552626, -4099.8999, -3699.8999, -301.742493, -301.742493, 59.1235008,
+          61.9384346, 0, 0, -99.9999924, -0.0239903945, -3699.8999, -3699.8999, -2.99994993,
+          -2.99994993, 55.2006798, -4099.8999, -3699.8999, 0.839999974, -1, 0.00200000009,
+          -0.0119944243, -0.0119944243, -457.100006, 49.8854752, 0, -100, 0.101000004, -1798,
+          -0.523593724, -0.523593724, -0.523593724, 17.0065899, -110.595551, -9999999,
+          0.00999999978, -0.00999999978, 0.00999999978, -9999999, 0.00999999978, -999, 0,
+          -89.3064041, 0},
+         {0, 0, 0.347304404, 0.313028365, 0.705300927, 0.711688519, 0.402103543, 0.375265777,
+          0.295241386, 1e+09, 100000008, 2.03305769, 0.096092321, 0.122807771, 0.630453169,
+          0.655318797, 0.465922713, 0.00121084799, 0.156113476, 0.171550125, 0.0158979297,
+          4.99999991e+12, 8.33720746e+11, 8.33720746e+11, 21877050, 200459152, 1e+09,
+          1.02284539, 3.64395952, 6.78922743e-06, 1, 1, 1, 588007360, 0.202966481, 0.999991775,
+          999991616, 1.00000819e+09, 8.51718044, 1.00000834, 8.51718044, 0.914024472,
+          8.58895493, 0, 0},
+         0, {30}, {18}},
+    };
+
+    for (const MolitaCall &call : calls) {
+        const int count = static_cast<int>(call.margins.size());
+        const std::vector<double> relative =
+            scap::relativeMargins(call.margins.data(), call.bounds.data(), count);
+        QCOMPARE(relative.size(), call.relative.size());
+        // The original works in single precision, so compare relatively; the
+        // entries span twelve orders of magnitude.
+        for (std::size_t i = 0; i < relative.size(); ++i) {
+            const double expected = call.relative.at(i);
+            const double scale = std::max(std::fabs(expected), 1e-6);
+            QVERIFY(std::fabs(relative.at(i) - expected) <= 1e-5 * scale);
+        }
+
+        const scap::LimitationLists lists = scap::selectLimitations(relative, call.seed);
+        std::vector<int> expectedActive;
+        if (call.seed > 0)
+            expectedActive.push_back(call.seed);
+        for (int position : call.active)
+            expectedActive.push_back(position);
+        QCOMPARE(lists.active, expectedActive);
+        QCOMPARE(lists.close, call.close);
+    }
+
+    // Position 11 is the one place a bound too small to divide by is scaled up
+    // rather than down. In the first call its bound is 5e-6, and molita_ puts
+    // 0.499 in the slot instead of dividing by something near zero.
+    const MolitaCall &seeded = calls.front();
+    QVERIFY(std::fabs(seeded.bounds.at(10)) < 1e-4);
+    QVERIFY(std::fabs(seeded.relative.at(10)
+                      - std::fabs(seeded.margins.at(10) * 50.0)) < 1e-6);
+
+    // Position 9's bound is zero in the same call, and there the fallback runs
+    // the other way, dividing by ten.
+    QCOMPARE(seeded.bounds.at(8), 0.0);
+    QVERIFY(std::fabs(seeded.relative.at(8)
+                      - std::fabs(seeded.margins.at(8) / 10.0)) < 1e-6);
 }
 
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)

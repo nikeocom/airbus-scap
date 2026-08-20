@@ -19,10 +19,8 @@ struct WeightRootProblem {
 
 // Root-solve a precalc group quantity versus a physical target by bisecting
 // (regula falsi with bisection fallback) on take-off weight. Returns NaN when
-// the callback is missing or the bracket is invalid. When the residual does
-// not change sign, returns the feasible bound (upper if the constraint is
-// still satisfied at the ceiling, lower if it is already violated at the
-// floor) so a non-limiting group does not erase QNH/wind from the result.
+// the callback is missing, the bracket is invalid, or the residual does not
+// change sign at the endpoints.
 class WeightLimitSolver {
 public:
     double solve(const WeightRootProblem &problem) const;

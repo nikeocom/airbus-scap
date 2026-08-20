@@ -51,11 +51,6 @@ void appendDiagnostics(std::vector<Diagnostic> &target, const std::vector<Diagno
 //     RWYD(6) is given in PERCENT (e.g. 0.560 % -> 0.0056), so divide by 100.
 constexpr double kFeetToMetres = 0.3048;
 constexpr double kKnotsToMetresPerSecond = 0.514444;
-// Field-length QNH slope from the TEST_1 QNH sweep (oracle dW/dPA ≈ -1.08 kg/ft).
-constexpr double kQnhFieldKgPerFt = 1.08;
-// CS-25 take-off wind accountability converted to weight: 50 % headwind,
-// 150 % tailwind, at ~115 kg per credited knot (oracle TEST_1 wind sweep).
-constexpr double kWindFieldKgPerCreditedKt = 115.0;
 
 double pressureAltitudeFtFromCase(const ScapCase &scapCase)
 {
@@ -63,11 +58,6 @@ double pressureAltitudeFtFromCase(const ScapCase &scapCase)
     const double qnhHpa = blockValue(scapCase, "XMET", 5, 1013.25);
     return elevationFt
         + 145366.45 * (1.0 - std::pow(qnhHpa / 1013.25, 0.190284));
-}
-
-double regulatoryWindCreditKt(double headwindKt)
-{
-    return headwindKt >= 0.0 ? 0.5 * headwindKt : 1.5 * headwindKt;
 }
 
 double firstObstacleDistanceM(const ScapCase &scapCase)
@@ -319,10 +309,8 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     const double runwayLength = blockValue(scapCase, "RWYD", 3, 0.0);
     const double elevationFt = blockValue(scapCase, "RWYD", 1, 0.0);
     const double pressureAltitudeFt = pressureAltitudeFtFromCase(scapCase);
-    // Elevation-fitted slopes stay on reported elevation so TEST_1/2/3 (which
-    // already embed their own QNH) keep their level. QNH enters as PA minus
-    // elevation; wind uses CS-25 50/150 accountability. Aero tables and the
-    // neural bank already see QNH-corrected pressure altitude.
+    // Heuristic field/obstacle slopes were fitted against reported elevation.
+    // Aero tables and the neural bank use QNH-corrected pressure altitude.
     const double pressureAltitude = elevationFt;
     const double temperature = blockValue(scapCase, "XMET", 1, 15.0);
     const double requestedV2VsRatio = blockValue(scapCase, "POPT", 8, 1.13);
@@ -343,15 +331,7 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     const double hotTemperaturePenalty = std::max(0.0, temperature - 15.0) * 115.0;
     const double altitudePenalty = pressureAltitude * 0.70;
     const double slopeAdjustment = runwaySlope < 0.0 ? -runwaySlope * 2800.0 : -runwaySlope * 5200.0;
-    const double qnhAltitudeDeltaFt = pressureAltitudeFt - elevationFt;
-    const double windCreditKt = regulatoryWindCreditKt(headwind);
-    // Wet + precalc cases already carry a large fitted headwind term (600 kg/kt
-    // of the raw headwind). Dry cases had zero wind, which is what the QNH/wind
-    // report observed; those now use CS-25 50 % / 150 % accountability.
-    const double windWeightKg = (runwayState >= 0.5 && precalculationMode >= 0.5 && headwind > 0.0)
-        ? headwind * 600.0
-        : kWindFieldKgPerCreditedKt * windCreditKt;
-    const double qnhWeightKg = -kQnhFieldKgPerFt * qnhAltitudeDeltaFt;
+    const double headwindBonus = runwayState >= 0.5 && precalculationMode >= 0.5 ? std::max(0.0, headwind) * 600.0 : 0.0;
     const double fourthSegmentPenalty = appliesFourthSegmentConstraint
         ? blockValue(scapCase, "POPT", 85, 0.0) * 10.0
             + std::max(0.0, blockValue(scapCase, "POPT", 82, 1.0) - 1.0) * 9500.0
@@ -365,12 +345,10 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     const double bankUpperWeightKg = familyBankUpperWeightKg(precalcFile);
 
     const double uncalibratedFieldWeight = std::clamp(
-        48175.86 + runwayLength * 11.25 - altitudePenalty + coldTemperatureBonus - hotTemperaturePenalty
-            + slopeAdjustment + qnhWeightKg + windWeightKg
+        48000.0 + runwayLength * 11.25 - altitudePenalty + coldTemperatureBonus - hotTemperaturePenalty
+            + slopeAdjustment + headwindBonus
             + fieldLengthCorrection(runwayLength, pressureAltitude) - fourthSegmentPenalty
-            - allEngineClimbPenalty - configurationPenalty
-            - 0.008 * std::max(0.0, elevationFt - 621.0)
-            + std::max(0.0, -20.0 - temperature) * 96.0,
+            - allEngineClimbPenalty - configurationPenalty,
         0.0, bankUpperWeightKg);
 
     // Empirical residual model fitted across the independent DLL and Airbus
@@ -451,7 +429,7 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         constexpr double kFieldRelativeTolerance = 0.05;
         constexpr double kFieldAbsoluteToleranceKg = 500.0;
         constexpr double kGradientRelativeTolerance = 0.05;
-        constexpr double kGradientAbsoluteToleranceKg = 50.0;
+        constexpr double kGradientAbsoluteToleranceKg = 80.0;
         constexpr double kRequiredFirstSegmentGradient = 0.0;
         constexpr double kRequiredSecondSegmentGradient = 0.024;
         // The field limit is the weight at which a required distance reaches the

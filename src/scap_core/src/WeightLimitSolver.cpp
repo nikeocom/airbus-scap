@@ -28,29 +28,9 @@ double solveRoot(const WeightRootProblem &problem)
     if (upperResidual == 0.0)
         return upper;
 
-    // No interior root: the limit sits outside the bank weight range. A flat
-    // callback is not a real constraint (keep NaN). Otherwise report the
-    // bounding weight so a non-limiting group does not erase QNH/wind:
-    //   increasing quantity (distance): feasible while value <= target
-    //   decreasing quantity (gradient): feasible while value >= target
-    if (std::signbit(lowerResidual) == std::signbit(upperResidual)) {
-        if (std::fabs(upperValue - lowerValue)
-            <= 1.0e-9 * (1.0 + std::fabs(problem.targetValue))) {
-            return std::numeric_limits<double>::quiet_NaN();
-        }
-        // Distance groups increase with weight. A headwind can keep TOD/ASD
-        // shorter than the declared length even at the bank ceiling; that is
-        // "not field-limited", not "fall back to a wind-blind heuristic".
-        // Gradient groups stay NaN so a missing sign-change does not invent a
-        // climb limit that then sneaks past the 80 kg agreement gate.
-        if (upperValue > lowerValue) {
-            if (upperValue <= problem.targetValue)
-                return upper;
-            if (lowerValue >= problem.targetValue)
-                return lower;
-        }
+    // No sign change: the physical limit is outside the bank weight range.
+    if (std::signbit(lowerResidual) == std::signbit(upperResidual))
         return std::numeric_limits<double>::quiet_NaN();
-    }
 
     const double tolerance = std::max(problem.weightToleranceKg, 1.0e-6);
     for (int iteration = 0; iteration < 100 && upper - lower > tolerance;

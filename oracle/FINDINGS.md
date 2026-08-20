@@ -148,12 +148,104 @@ The same value reaches the performance engine doubled: `insita_` calls
 open — it is not in the `.LIM` file, nor a float constant in the library image
 or the data files, so it is computed while `afmlim_` is filled.
 
+## The outer search for the maximum take-off weight
+
+`biroot_` is only the last stage. Listing the trial weights `perfne_` is
+called with, in call order and with the site that made the call, shows three
+distinct searches at work in one TEST_1 run.
+
+`cwenmo_` produces a limit weight directly, in a fixed eight-step pattern that
+starts by trisecting the whole weight range and then takes finite differences:
+
+    54666.67  72333.34   <- 37000 + (90000-37000)/3, and twice that
+    78506.83  88506.83   <- a first estimate, then the same +10000
+    83223.68  83623.68   <- refined, then the same +400
+    83330.30  83276.98
+
+Run three times, it returns 86163.83, 85437.14 and 83276.98. The middle one is
+exactly the run's `WEIGHT LIMITED BY SSG` (85437.141), and the first becomes
+the upper bracket handed to the `biroot_` solve above.
+
+The maximum take-off weight itself is found at `intomo_`, by Newton iteration
+with a numerical derivative. The trial weights come in pairs separated by a
+fixed probe step — 200 kg at first, 2 kg once close:
+
+    77856.35  78056.35  78001.40  78201.40  78001.11  ...
+    78774.50  78974.50  78755.41  78757.41  78755.37
+
+78755.37 is the reported `MAXIMUM TAKE-OFF WEIGHT`.
+
+A third search uses `biroot_`'s golden-section constants over the full
+[37000, 90000] range, halving the bracket the textbook way:
+
+    57244.20 = 37000 + 0.381966 * 53000
+    69755.80 = 37000 + 0.618034 * 53000
+    49511.60, 44732.59, 41779.01, ... converging on 39718.70
+
+which is the value left behind in `biroot_$X0`. So `METHOD` selects between
+false position and golden section inside the same routine, and `R1`/`R2` are
+not dead state.
+
+## `biroot_` has two branches, and the callback tells them apart
+
+Hooking `setwai_` — the routine that adopts a trial weight — and scanning the
+stack at each call attributes every trial in a run to the routine that asked
+for it. Three separate solves come out of `biroot_`, distinguished by which
+call site inside it invoked the callback:
+
+| callback | call site | shape of the search |
+| --- | --- | --- |
+| `wflita_` | `biroot_+0x79f` | false position |
+| `wfsota_` | `biroot_+0xb71` | golden section |
+| `k2vuta_` | `biroot_+0xb71` | golden section |
+
+The obstacle solve through `wfsota_` runs with `METHOD = 1`, bracket
+[84828.891, 135000], target 100 and `PRECIX = 100`. Its residual is 1e10 at
+every one of the fourteen trials — the value the library uses for "no answer
+here" — so the search never has anything to compare and simply contracts
+towards the lower end until the interval falls under `PRECIX`:
+
+    x = XLOW + 0.618034 * (x_previous - XLOW)
+
+Two things worth keeping from that solve: 1e10 is the infeasible marker, and
+its lower bracket, 84828.891, is the run's `FIELD LENGTH LIMITED WEIGHT`,
+which is therefore computed before this point and is a different quantity from
+the 84828.508 the FSG solve produces.
+
+`k2vuta_` returns a V2/VS ratio and is searched over the full [37000, 90000]
+weight range with the same golden-section constants, settling near 39718.7
+where the ratio is 1.17555 — the `V2/VS RATIO` the run reports is 1.1755266.
+During that solve every `biroot_` SAVE variable except `METHOD` reads zero, so
+this call is driven by arguments rather than through the `set*br_` API, and
+the update rule when two trials differ is not yet pinned down.
+
+## The stages above the solver
+
+The same `setwai_` attribution separates the run into stages. Trial weights
+that go through `capeta_` from `tocata_+0xec` are the main evaluation; those
+that come through `latata_` from `casnta_` are a second evaluation of the same
+step at a fixed offset — 200 kg for most of the run, 2 kg once close:
+
+    77856.35  78056.35   78001.40  78201.40   78001.11  ...
+    78774.50  78974.50   78755.41  78757.41   78755.37
+
+The outer sequence converges on 78755.37, the reported maximum take-off
+weight, and the whole loop sits under `siopta_` -> `balota_`, which is also
+the stage that re-runs after the V1 balance changes. Nothing in `resuta_`
+holds the next trial weight, so the update is computed rather than read back,
+and which residual it works on is still unread.
+
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- Which bracket `ouprta_` hands to the solve: `XLOW` is the run's own maximum
-  take-off weight, so this solve is reporting a limit rather than finding the
-  weight, and the earlier stages that establish the MTOW are still unread.
+- The residual the `siopta_`/`balota_` loop drives, and where its probe offset
+  (200 kg, then 2 kg) is set.
+- How `biroot_`'s golden-section branch chooses which side to keep, which the
+  traced solves cannot show: one has every ordinate equal to the infeasible
+  marker, and the other was not observed with its state populated.
+- Where `FIELD LENGTH LIMITED WEIGHT` is produced. It reaches the obstacle
+  solve as a bracket endpoint, so it exists before that, but the stage that
+  computes it has not been identified.
 - The remaining `calcta_` entries, and whether its index really is the
   limitation code printed in the report. Index 18 holding TODA fits the code
   19 that TEST_1 and TEST_2 both print, but TEST_2's second code, 6, points at

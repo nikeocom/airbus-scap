@@ -280,24 +280,38 @@ to printed code is unknown.
 
 ## From slot to printed limitation code
 
-The slot index does survive: `colita_`, a two-word block, holds 45 through the
-whole reporting stage of TEST_1, which is exactly the slot `dwcata_` picked.
-So the internal code is the slot, and the 19 and 12 the report prints come
-from a translation.
+`molita_` is what picks the limitation. It takes four arguments —
+`molita_(constants, A, N, out)` — where `A` is the constraint margin vector,
+`N` its length, and `out` a pair of integers it fills with the first and
+second limiting slot. The first argument is a block of physical constants
+(9.8067, 0.025), not data. The routine is 402 instructions, called from
+`takopt_` and `lim2ta_`. It walks the vector from 1 to 43 forming
+`|margin / bound|` for each — relative closeness to the bound, unlike
+`dwcata_`, which works in absolute weight — and keeps the smallest, with
+separate branches at indices 11, 39 and 41.
 
-`colita_` is reached through a GOT entry rather than a displacement, which is
-why searching the disassembly for its address finds nothing; the slot is
-`ebx + 0x3550`. Only three routines load it: `ind7ta_` initialises it,
-`ouprta_` reads it fifteen times while writing the report, and `molita_`
-computes it.
+Running three cases and reading the reports next to what `molita_` returned
+on its last call gives the translation directly:
 
-`molita_` is 402 instructions, called from `takopt_` and `lim2ta_`. It zeroes
-two ten-word blocks, then walks the constraint vector from 1 to 43 forming
-`|margin / bound|` for each — a relative rather than absolute closeness — and
-keeps the smallest, with separate branches for indices 11, 39 and 41. That
-ranking is what turns a set of margins into a first and a second limitation.
-Its argument list is not yet pinned down: the first argument holds constants
-like 9.8067 and 0.025, so it is a configuration block, not the margins.
+| case   | `molita_` slots | printed codes |
+| ------ | --------------- | ------------- |
+| TEST_1 | 45, 15          | 19, 12        |
+| TEST_2 | 46, 13          | 19, 6         |
+| TEST_3 | 45, 13          | 19, 6         |
+
+So slot 45 and slot 46 both print as 19, slot 15 prints as 12, and slot 13
+prints as 6. The map is many-to-one, which fits: 45 and 46 are the two
+obstacle-clearance slots and the report has a single obstacle code.
+
+The translation is not a lookup. Searching the whole binary for an array of
+bytes, shorts or words carrying those four values at those four positions,
+both zero- and one-based, finds nothing, so the codes are computed in
+instructions rather than read from a table.
+
+One correction to an earlier note here: `colita_` holding 45 is not evidence
+that the slot `dwcata_` chose reaches the report. `ouprta_` fills that block
+itself, with a loop that starts at slot 44 and scans upward for a maximum, so
+45 is simply where that scan begins.
 
 ## What the 45 constraint slots hold
 
@@ -347,8 +361,8 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- `molita_`'s argument list, which is what stands between the slot index in
-  `colita_` and the 19 and 12 the report prints.
+- The instructions inside `molita_` that turn a slot into the printed code.
+  Four points of the map are known from the traces above, but not the rule.
 - Which of the repeated distance slots is which. Four of them share the TODA
   bound and two share ASDA, so telling the all-engine case from the
   engine-out one needs the values, not the bounds.

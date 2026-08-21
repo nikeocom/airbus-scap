@@ -87,6 +87,24 @@ struct PrecalcGroup {
     // Index of the block trained for the given condition code, or -1.
     int blockForConditionCode(int conditionCode) const;
 
+    // Every block holds one network trained over the whole block followed by
+    // one refinement network per entry below, in this order. A refinement takes
+    // the block network's answer as an extra input and replaces it. The key
+    // says which quantity the entry stands for and the level which of its
+    // values; the group header lists them as a key with its levels, and the
+    // levels add up to the number of refinements in a block exactly.
+    struct Refinement {
+        int key = 0;
+        int level = 0;
+        int offsetInBlock = 0; // 1-based, the block network being 0
+    };
+    std::vector<Refinement> refinements;
+
+    // The refinement standing for the runway, which is the only one any traced
+    // takeoff run reaches. Returns nullptr where the group carries none, and
+    // those groups are exactly the ones no run ever refined.
+    const Refinement *runwayRefinement() const;
+
     PrecalcOutputKind outputKind() const { return precalcOutputKind(outputRange.first, outputRange.second); }
 };
 

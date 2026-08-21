@@ -190,6 +190,22 @@ double NeuralNetwork::evaluate(const std::vector<double> &physicalInputs, Neural
     return physical * (1.0 + 0.01 * tolerance);
 }
 
+// The key the runway entry carries. Which quantity it names is not read out of
+// the original yet; what is established is that the four groups carrying it are
+// exactly the four that ever ran a refinement, that the refinement they ran was
+// this entry, and that they ran it on every runway but the dry one — including
+// a dry fixture forced wet, which switches it on.
+constexpr int kRunwayRefinementKey = 19;
+
+const PrecalcGroup::Refinement *PrecalcGroup::runwayRefinement() const
+{
+    for (const Refinement &refinement : refinements) {
+        if (refinement.key == kRunwayRefinementKey)
+            return &refinement;
+    }
+    return nullptr;
+}
+
 int PrecalcGroup::blockForConditionCode(int conditionCode) const
 {
     for (std::size_t i = 0; i < blockConditionCodes.size(); ++i) {
@@ -283,9 +299,33 @@ double PrecalcBank::evaluateGroup(int groupCode,
     const int selected = chosen >= 0 ? chosen : nearest;
     if (selected < 0)
         return fail();
+    const double blockValue =
+        networks.at(static_cast<std::size_t>(selected)).evaluate(query, activation);
+
+    // On any runway but the dry one the original follows the block network with
+    // the runway refinement, feeding it the block network's answer as a last
+    // input and keeping what comes back. The dry block answers on its own.
+    const double conditionCode = group->blockConditionCodes.empty()
+        ? 1
+        : group->blockConditionCodes.at(static_cast<std::size_t>(chosenBlock));
+    const PrecalcGroup::Refinement *refinement = group->runwayRefinement();
+    if (refinement != nullptr && conditionCode != 1) {
+        const int index = begin + refinement->offsetInBlock;
+        if (index < end) {
+            const NeuralNetwork &net = networks.at(static_cast<std::size_t>(index));
+            if (static_cast<int>(net.inputRanges.size()) == nin + 1) {
+                std::vector<double> extended = query;
+                extended.push_back(blockValue);
+                if (ok)
+                    *ok = true;
+                return net.evaluate(extended, activation);
+            }
+        }
+    }
+
     if (ok)
         *ok = true;
-    return networks.at(static_cast<std::size_t>(selected)).evaluate(query, activation);
+    return blockValue;
 }
 
 double PrecalcBank::evaluateGroupBlended(int groupCode,
@@ -873,6 +913,31 @@ PrecalcNetworkLoader::LoadResult PrecalcNetworkLoader::parse(const std::string &
                 g.blockConditionCodes = list;
             break;
         }
+    }
+
+    // The header then says how many keys it describes and lists each as a key,
+    // a level count and that many levels. Flattening them in file order gives
+    // the block's refinements in the order they sit behind the block network,
+    // which the count confirms: the levels add up to one less than the block
+    // size in every group of every bank here.
+    for (PrecalcGroup &g : bank.groups) {
+        const std::vector<std::vector<int>> &records = g.rawAxisRecords;
+        if (records.size() < 6 || records.at(5).size() != 1)
+            continue;
+        const int keyCount = records.at(5).front();
+        std::vector<PrecalcGroup::Refinement> refinements;
+        std::size_t at = 6;
+        for (int k = 0; k < keyCount && at + 2 < records.size(); ++k, at += 3) {
+            if (records.at(at).size() != 1 || records.at(at + 1).size() != 1)
+                break;
+            const int key = records.at(at).front();
+            for (const int level : records.at(at + 2)) {
+                refinements.push_back({key, level,
+                                       static_cast<int>(refinements.size()) + 1});
+            }
+        }
+        if (static_cast<int>(refinements.size()) == g.networksPerBlock() - 1)
+            g.refinements = std::move(refinements);
     }
 
     result.diagnostics.push_back({Diagnostic::Severity::Info,

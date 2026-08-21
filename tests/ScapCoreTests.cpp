@@ -875,13 +875,29 @@ TEST_CASE(cutsPrecalcGroupsIntoOneBlockPerRunwayCondition)
         QVERIFY2(got, c.name);
         const double relativeMiss = std::fabs(value - c.tracedEngineOut) / c.tracedEngineOut;
 
-        // On a dry runway the block's first network is the whole answer and it
-        // lands on the traced value. On the wet one the original follows it
-        // with a second network that takes this output as an extra input, and
-        // until that second stage is understood the answer is short by a
-        // sixth. The block is still the right one: every other block of the
-        // thirteen is further away once the refinement is left out.
-        QVERIFY2(relativeMiss < (c.conditionCode == 1 ? 0.001 : 0.16), c.name);
+        // On a dry runway the block network is the whole answer and lands on
+        // the traced value exactly. On the wet one the runway refinement runs
+        // on top of it and brings a sixth back, leaving well under a percent
+        // against inputs that are themselves reconstructed.
+        QVERIFY2(relativeMiss < (c.conditionCode == 1 ? 0.001 : 0.01), c.name);
+    }
+
+    // Of the groups a takeoff run asks, the four that carry a runway refinement
+    // are exactly the four that any traced run ever refined, and it sits in the
+    // same place in each. The two landing groups carry one too, which no
+    // takeoff reaches.
+    for (const scap::PrecalcGroup &group : bank.groups) {
+        const bool braking = group.code == 17 || group.code == 18 || group.code == 19
+            || group.code == 20;
+        const bool landing = group.code == 58 || group.code == 59;
+        const scap::PrecalcGroup::Refinement *refinement = group.runwayRefinement();
+        if (!braking && !landing) {
+            QVERIFY(refinement == nullptr);
+            continue;
+        }
+        QVERIFY(refinement != nullptr);
+        QCOMPARE(refinement->offsetInBlock, braking ? 6 : 5);
+        QCOMPARE(static_cast<int>(group.refinements.size()), group.networksPerBlock() - 1);
     }
 }
 

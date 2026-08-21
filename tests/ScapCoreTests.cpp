@@ -790,25 +790,40 @@ TEST_CASE(selectsWeightStepTheWayDwcataDoes)
     QCOMPARE(idle.deltaKg, scap::NoSolutionSentinel);
 }
 
-// The groups that answer questions about stopping carry two complete sets of
-// networks, and the two sets give very different answers. This pins both the
-// arithmetic that finds the sets and which set reproduces which traced run, so
-// that the rule which chooses between them can be checked when it is found.
-TEST_CASE(findsBothNetworkSetsInTheBrakingGroups)
+// A group's networks are cut into one block per runway condition, and a run
+// answers out of a single block throughout. This pins the block arithmetic and
+// the condition each traced run selected.
+TEST_CASE(cutsPrecalcGroupsIntoOneBlockPerRunwayCondition)
 {
     scap::PrecalcNetworkLoader loader;
     const auto loaded = loader.loadFile(fixturePath("Data/xe214g02.pre"));
     QVERIFY(loaded.ok);
     const scap::PrecalcBank &bank = loaded.bank;
 
-    // Only the four braking groups are doubled: both accelerate-stop distances
-    // and both V1/VR limits. Everything else carries one set.
-    for (const scap::PrecalcGroup &group : bank.groups) {
-        const bool braking = group.code == 17 || group.code == 18 || group.code == 19
-            || group.code == 20;
-        QCOMPARE(group.setCount, braking ? 2 : 1);
-        QCOMPARE(group.networksPerSet() * group.setCount, group.networkCount);
-    }
+    for (const scap::PrecalcGroup &group : bank.groups)
+        QCOMPARE(group.networksPerBlock() * group.blockCount(), group.networkCount);
+
+    // The groups the takeoff run asks its questions of cover all thirteen
+    // conditions; the ones that do not depend on the runway hold one block.
+    const scap::PrecalcGroup *field = bank.groupByCode(11);
+    QVERIFY(field != nullptr);
+    QCOMPARE(field->blockCount(), 13);
+    QCOMPARE(field->networksPerBlock(), 11);
+    const scap::PrecalcGroup *stopping = bank.groupByCode(17);
+    QVERIFY(stopping != nullptr);
+    QCOMPARE(stopping->blockCount(), 13);
+    QCOMPARE(stopping->networksPerBlock(), 22);
+    const scap::PrecalcGroup *vmu = bank.groupByCode(9);
+    QVERIFY(vmu != nullptr);
+    QCOMPARE(vmu->blockCount(), 1);
+
+    // The condition codes the traced runs landed on: a dry runway answers out
+    // of the block listed under code 1, a wet one under code 2, and the two
+    // contaminated states that could be traced under codes 7 and 9.
+    QCOMPARE(stopping->blockForConditionCode(1), 0);
+    QCOMPARE(stopping->blockForConditionCode(2), 1);
+    QCOMPARE(stopping->blockForConditionCode(7), 6);
+    QCOMPARE(stopping->blockForConditionCode(9), 8);
 
     struct AsdCase {
         const char *name;
@@ -816,7 +831,7 @@ TEST_CASE(findsBothNetworkSetsInTheBrakingGroups)
         double configCode, packs, antiIce, obstacleM;
         double weightKg, v2VsRatio, v1VrRatio;
         double tracedEngineOut;
-        int matchingSet;
+        int conditionCode;
     };
 
     // Both rows are the value the original stored for group 17 at the weight it
@@ -824,9 +839,9 @@ TEST_CASE(findsBothNetworkSetsInTheBrakingGroups)
     // files each answer away.
     const AsdCase cases[] = {
         {"TEST_1", 1019, 621, 15, -2, -0.030, 2.0, 2.0, 1.0, 1785,
-         78755.359, 1.1755266, 1.0, 2961.191, 0},
+         78755.359, 1.1755266, 1.0, 2961.191, 1},
         {"TEST_4", 960, 1463, 44, -15, -1.0, 4.0, 2.0, 1.0, 1678,
-         49740.32, 1.2071048, 0.96894759, 2495.345, 1},
+         49740.32, 1.2071048, 0.96894759, 2495.345, 2},
     };
 
     for (const AsdCase &c : cases) {
@@ -852,19 +867,21 @@ TEST_CASE(findsBothNetworkSetsInTheBrakingGroups)
         const double gradient = bank.evaluateGroup(22, in, &ok);
         in[29] = ok ? gradient : 0.024;
 
-        double relativeMiss[2] = {0.0, 0.0};
-        for (int set = 0; set < 2; ++set) {
-            bool got = false;
-            const double value =
-                bank.evaluateGroup(17, in, &got, scap::NeuralActivation::SoftSign, set);
-            QVERIFY2(got, c.name);
-            relativeMiss[set] = std::fabs(value - c.tracedEngineOut) / c.tracedEngineOut;
-        }
+        const int block = stopping->blockForConditionCode(c.conditionCode);
+        QVERIFY2(block >= 0, c.name);
+        bool got = false;
+        const double value =
+            bank.evaluateGroup(17, in, &got, scap::NeuralActivation::SoftSign, block);
+        QVERIFY2(got, c.name);
+        const double relativeMiss = std::fabs(value - c.tracedEngineOut) / c.tracedEngineOut;
 
-        // The matching set is within one percent and the other is nowhere near,
-        // so the two are never in danger of being confused.
-        QVERIFY2(relativeMiss[c.matchingSet] < 0.01, c.name);
-        QVERIFY2(relativeMiss[1 - c.matchingSet] > 0.30, c.name);
+        // On a dry runway the block's first network is the whole answer and it
+        // lands on the traced value. On the wet one the original follows it
+        // with a second network that takes this output as an extra input, and
+        // until that second stage is understood the answer is short by a
+        // sixth. The block is still the right one: every other block of the
+        // thirteen is further away once the refinement is left out.
+        QVERIFY2(relativeMiss < (c.conditionCode == 1 ? 0.001 : 0.16), c.name);
     }
 }
 

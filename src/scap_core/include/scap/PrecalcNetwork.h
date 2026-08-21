@@ -70,15 +70,22 @@ struct PrecalcGroup {
     std::vector<std::vector<int>> rawAxisRecords; // remaining metadata records (grid definition)
     std::pair<double, double> outputRange = {0.0, 0.0}; // union across the group's networks
 
-    // How many complete sets of networks the group carries. Nearly every group
-    // carries one. The groups that answer questions about stopping — the two
-    // accelerate-stop distances and the two V1/VR limits — carry two in the
-    // banks that support a runway other than dry, one set per state, and the
-    // caller says which it wants. Where the state is not in the query the sets
-    // are indistinguishable, which is why the choice cannot live in here.
-    int setCount = 1;
+    // A group's networks are cut into equal blocks, one per runway condition the
+    // bank was trained for, and a run answers out of a single block from first
+    // call to last. blockConditionCodes lists the condition code of each block
+    // in order, straight out of the group's metadata; its length is the number
+    // of blocks. Groups that do not depend on the runway hold one block.
+    std::vector<int> blockConditionCodes;
 
-    int networksPerSet() const { return setCount > 0 ? networkCount / setCount : networkCount; }
+    int blockCount() const
+    {
+        return blockConditionCodes.empty() ? 1 : static_cast<int>(blockConditionCodes.size());
+    }
+
+    int networksPerBlock() const { return networkCount / blockCount(); }
+
+    // Index of the block trained for the given condition code, or -1.
+    int blockForConditionCode(int conditionCode) const;
 
     PrecalcOutputKind outputKind() const { return precalcOutputKind(outputRange.first, outputRange.second); }
 };
@@ -97,14 +104,13 @@ struct PrecalcBank {
     // network whose trained box covers the query is evaluated on its own, with
     // no blending across the group. Returns false in *ok when the group/codes
     // are unknown.
-    // networkSet picks among the group's sets (see PrecalcGroup::setCount). It
-    // is ignored by the groups that carry only one, so a caller that does not
-    // care can leave it alone.
+    // block picks the runway-condition block (see PrecalcGroup). Groups holding
+    // a single block ignore it.
     double evaluateGroup(int groupCode,
                          const std::unordered_map<int, double> &inputsByCode,
                          bool *ok = nullptr,
                          NeuralActivation activation = NeuralActivation::SoftSign,
-                         int networkSet = 0) const;
+                         int block = 0) const;
 
     // Partition-of-unity blend across the group's networks, kept for comparison
     // against the single-network selection recovered from the exe1ne_ trace.

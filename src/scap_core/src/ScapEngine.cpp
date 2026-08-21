@@ -85,11 +85,38 @@ double firstObstacleDistanceM(const ScapCase &scapCase)
 struct PrecalcQuery {
     double v2VsRatio = 0.0;             // <= 0 falls back to POPT(8)
     const PrecalcBank *bank = nullptr;  // enables the group-22 gradient input
-    // Which set of networks the braking groups answer from. The rule that picks
-    // it is not known yet, so this stays at the first set; see the note beside
-    // the field constraints below.
-    int networkSet = 0;
+    // The runway condition the bank blocks are keyed by; see
+    // runwayConditionCode. Zero leaves the group's first block, which is the
+    // dry one.
+    int conditionCode = 0;
 };
+
+// The condition code POPT(14) names, in the numbering the precalc groups list
+// their blocks by. Tracing the network each exe1ne_ call reaches shows a run
+// picks one block and keeps it: POPT(14) 0 answers out of the block listed
+// under code 1, 1 under code 2, 4 under code 7 and 5 under code 9. The states
+// in between were not traced — the fixtures that would exercise them abort
+// before a network is reached — but they are the only codes left, and the
+// contaminated ones come in pairs, one code per depth the bank was trained at.
+// The first of each pair is used here.
+int runwayConditionCode(const ScapCase &scapCase)
+{
+    const int state = static_cast<int>(std::lround(blockValue(scapCase, "POPT", 14, 0.0)));
+    if (state <= 0)
+        return 1;
+    if (state == 1)
+        return 2;
+    return 2 * state - 1;
+}
+
+int precalcBlock(const PrecalcBank &bank, int groupCode, int conditionCode)
+{
+    const PrecalcGroup *group = bank.groupByCode(groupCode);
+    if (group == nullptr || conditionCode <= 0)
+        return 0;
+    const int block = group->blockForConditionCode(conditionCode);
+    return block >= 0 ? block : 0;
+}
 
 std::unordered_map<int, double> buildPrecalcInputs(const ScapCase &scapCase,
                                                   double weightKg,
@@ -125,7 +152,9 @@ std::unordered_map<int, double> buildPrecalcInputs(const ScapCase &scapCase,
     in[29] = blockValue(scapCase, "POPT", 28, 1.13) - 1.0; // proxy without a bank
     if (query.bank != nullptr) {
         bool gradientOk = false;
-        const double secondSegmentGradient = query.bank->evaluateGroup(22, in, &gradientOk);
+        const double secondSegmentGradient =
+            query.bank->evaluateGroup(22, in, &gradientOk, NeuralActivation::SoftSign,
+                                      precalcBlock(*query.bank, 22, query.conditionCode));
         if (gradientOk)
             in[29] = secondSegmentGradient;
     }
@@ -179,7 +208,7 @@ double solvePrecalcWeightLimit(const PrecalcBank &bank,
             bool ok = false;
             const double value = bank.evaluateGroup(code, inputs, &ok,
                                                     NeuralActivation::SoftSign,
-                                                    query.networkSet);
+                                                    precalcBlock(bank, code, query.conditionCode));
             if (!ok)
                 return std::numeric_limits<double>::quiet_NaN();
             governing = std::max(governing, value);
@@ -446,6 +475,7 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     PrecalcQuery precalcQuery;
     precalcQuery.v2VsRatio = v2VsRatio;
     precalcQuery.bank = precalcBank;
+    precalcQuery.conditionCode = runwayConditionCode(scapCase);
 
     // Neural path: root-solve distance/gradient groups (same idea as brake
     // group 35). Heuristics remain when the bank is absent, a group misses,
@@ -713,7 +743,9 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
                     query[8] = v1VrRatio;
                     bool ok = false;
                     const double maxBrakeSpeedMs =
-                        precalcBank->evaluateGroup(35, query, &ok);
+                        precalcBank->evaluateGroup(
+                            35, query, &ok, NeuralActivation::SoftSign,
+                            precalcBlock(*precalcBank, 35, precalcQuery.conditionCode));
                     const double trialVrKt = takeoffVrAtWeight(
                         scapCase, *aeroLabels, trialWeightKg, v2VsRatio,
                         fieldWeight, obstacleCount, runwayState);
@@ -956,13 +988,16 @@ void appendNeuralOutputs(ScapResult &result,
                          double weightKg)
 {
     const std::unordered_map<int, double> inputs = buildPrecalcInputs(scapCase, weightKg);
+    const int conditionCode = runwayConditionCode(scapCase);
     ResultSection section;
     section.name = "NEURAL";
     for (const PrecalcGroup &group : bank.groups) {
         if (group.outputKind() == PrecalcOutputKind::Unknown)
             continue;
         bool ok = false;
-        const double value = bank.evaluateGroup(group.code, inputs, &ok);
+        const double value =
+            bank.evaluateGroup(group.code, inputs, &ok, NeuralActivation::SoftSign,
+                               precalcBlock(bank, group.code, conditionCode));
         if (!ok)
             continue;
         const std::string label = neuralGroupLabel(group);
@@ -1152,6 +1187,7 @@ ScapEngine::RunResult ScapEngine::run(const ScapInput &input, const RunOptions &
                     }
                     PrecalcQuery dumpQuery;
                     dumpQuery.bank = &precalc.bank;
+                    dumpQuery.conditionCode = runwayConditionCode(input.cases.front());
                     const char *ratioEnv = std::getenv("SCAP_DUMP_V2VS");
                     if (ratioEnv != nullptr && *ratioEnv != '\0') {
                         bool okr = false;
@@ -1177,7 +1213,9 @@ ScapEngine::RunResult ScapEngine::run(const ScapInput &input, const RunOptions &
                         if (kind == PrecalcOutputKind::Unknown)
                             continue;
                         bool okEval = false;
-                        const double v = precalc.bank.evaluateGroup(group.code, qin, &okEval);
+                        const double v = precalc.bank.evaluateGroup(
+                            group.code, qin, &okEval, NeuralActivation::SoftSign,
+                            precalcBlock(precalc.bank, group.code, dumpQuery.conditionCode));
                         const std::string extra = kind == PrecalcOutputKind::Speed
                             ? (" (" + str::numberF(v / 0.514444, 2) + " kt)")
                             : std::string();

@@ -190,6 +190,15 @@ double NeuralNetwork::evaluate(const std::vector<double> &physicalInputs, Neural
     return physical * (1.0 + 0.01 * tolerance);
 }
 
+int PrecalcGroup::blockForConditionCode(int conditionCode) const
+{
+    for (std::size_t i = 0; i < blockConditionCodes.size(); ++i) {
+        if (blockConditionCodes.at(i) == conditionCode)
+            return static_cast<int>(i);
+    }
+    return blockConditionCodes.empty() && conditionCode >= 0 ? 0 : -1;
+}
+
 const PrecalcGroup *PrecalcBank::groupByCode(int code) const
 {
     for (const PrecalcGroup &group : groups) {
@@ -203,7 +212,7 @@ double PrecalcBank::evaluateGroup(int groupCode,
                                   const std::unordered_map<int, double> &inputsByCode,
                                   bool *ok,
                                   NeuralActivation activation,
-                                  int networkSet) const
+                                  int block) const
 {
     const auto fail = [ok]() {
         if (ok)
@@ -224,10 +233,10 @@ double PrecalcBank::evaluateGroup(int groupCode,
         query[i] = it->second;
     }
 
-    const int perSet = group->networksPerSet();
-    const int set = std::clamp(networkSet, 0, group->setCount - 1);
-    const int begin = group->firstNetworkIndex + set * perSet;
-    const int end = std::min(begin + perSet, static_cast<int>(networks.size()));
+    const int perBlock = group->networksPerBlock();
+    const int chosenBlock = std::clamp(block, 0, group->blockCount() - 1);
+    const int begin = group->firstNetworkIndex + chosenBlock * perBlock;
+    const int end = std::min(begin + perBlock, static_cast<int>(networks.size()));
     if (begin >= end)
         return fail();
 
@@ -843,30 +852,26 @@ PrecalcNetworkLoader::LoadResult PrecalcNetworkLoader::parse(const std::string &
              source, 0});
     }
 
-    // A handful of groups carry more than one complete set of networks, and the
-    // file gives no count. What it does give is that every other group in the
-    // bank carries exactly one set of the same size, so the size that most
-    // groups share is one set, and a group holding a whole multiple of it holds
-    // that many. Across the banks shipped here the multiple is always two and
-    // always on the same four groups: both accelerate-stop distances and both
-    // V1/VR limits, which are the quantities that depend on how the runway
-    // brakes.
-    std::unordered_map<int, int> countFrequency;
-    for (const PrecalcGroup &g : bank.groups)
-        ++countFrequency[g.networkCount];
-    int singleSetSize = 0;
-    int bestFrequency = 0;
-    for (const auto &entry : countFrequency) {
-        if (entry.second > bestFrequency
-            || (entry.second == bestFrequency && entry.first > singleSetSize)) {
-            bestFrequency = entry.second;
-            singleSetSize = entry.first;
-        }
-    }
-    if (singleSetSize > 0) {
-        for (PrecalcGroup &g : bank.groups) {
-            if (g.networkCount > singleSetSize && g.networkCount % singleSetSize == 0)
-                g.setCount = g.networkCount / singleSetSize;
+    // Every group's metadata carries a count followed by a list of that many
+    // runway-condition codes, and the group's networks are cut into one equal
+    // block per listed code. It is the only multi-valued record in the header,
+    // which is how it is found here; the records around it are single values
+    // whose meaning is not needed. A group with no such record covers every
+    // condition with one block.
+    for (PrecalcGroup &g : bank.groups) {
+        for (std::size_t i = 0; i + 1 < g.rawAxisRecords.size(); ++i) {
+            const std::vector<int> &count = g.rawAxisRecords.at(i);
+            const std::vector<int> &list = g.rawAxisRecords.at(i + 1);
+            if (count.size() != 1 || list.size() < 2 || count.front() != static_cast<int>(list.size()))
+                continue;
+            // The input-variable codes are listed the same way further down the
+            // header, so a group without a condition list would otherwise be cut
+            // into as many blocks as it has inputs.
+            if (list == g.inputCodes)
+                break;
+            if (g.networkCount % static_cast<int>(list.size()) == 0)
+                g.blockConditionCodes = list;
+            break;
         }
     }
 

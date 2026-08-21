@@ -790,6 +790,84 @@ TEST_CASE(selectsWeightStepTheWayDwcataDoes)
     QCOMPARE(idle.deltaKg, scap::NoSolutionSentinel);
 }
 
+// The groups that answer questions about stopping carry two complete sets of
+// networks, and the two sets give very different answers. This pins both the
+// arithmetic that finds the sets and which set reproduces which traced run, so
+// that the rule which chooses between them can be checked when it is found.
+TEST_CASE(findsBothNetworkSetsInTheBrakingGroups)
+{
+    scap::PrecalcNetworkLoader loader;
+    const auto loaded = loader.loadFile(fixturePath("Data/xe214g02.pre"));
+    QVERIFY(loaded.ok);
+    const scap::PrecalcBank &bank = loaded.bank;
+
+    // Only the four braking groups are doubled: both accelerate-stop distances
+    // and both V1/VR limits. Everything else carries one set.
+    for (const scap::PrecalcGroup &group : bank.groups) {
+        const bool braking = group.code == 17 || group.code == 18 || group.code == 19
+            || group.code == 20;
+        QCOMPARE(group.setCount, braking ? 2 : 1);
+        QCOMPARE(group.networksPerSet() * group.setCount, group.networkCount);
+    }
+
+    struct AsdCase {
+        const char *name;
+        double qnhHpa, elevationFt, oatC, headwindKt, slopePercent;
+        double configCode, packs, antiIce, obstacleM;
+        double weightKg, v2VsRatio, v1VrRatio;
+        double tracedEngineOut;
+        int matchingSet;
+    };
+
+    // Both rows are the value the original stored for group 17 at the weight it
+    // reports, recovered by pairing traced perfne_ calls with the aadine_ that
+    // files each answer away.
+    const AsdCase cases[] = {
+        {"TEST_1", 1019, 621, 15, -2, -0.030, 2.0, 2.0, 1.0, 1785,
+         78755.359, 1.1755266, 1.0, 2961.191, 0},
+        {"TEST_4", 960, 1463, 44, -15, -1.0, 4.0, 2.0, 1.0, 1678,
+         49740.32, 1.2071048, 0.96894759, 2495.345, 1},
+    };
+
+    for (const AsdCase &c : cases) {
+        const double pressureAltM =
+            scap::pressureAltitudeM(c.qnhHpa * 100.0, c.elevationFt * 0.3048);
+        std::unordered_map<int, double> in;
+        in[2] = c.configCode;
+        in[3] = c.oatC - (15.0 - 0.0065 * pressureAltM);
+        in[4] = pressureAltM;
+        in[5] = -c.headwindKt * 0.514444;
+        in[6] = c.slopePercent / 100.0;
+        in[7] = c.weightKg;
+        in[8] = c.v1VrRatio;
+        in[9] = c.v2VsRatio;
+        in[11] = c.obstacleM;
+        in[12] = c.obstacleM;
+        in[14] = c.antiIce;
+        in[16] = c.packs;
+        in[30] = 1.0;
+        in[31] = 1.0;
+        in[32] = 0.0;
+        bool ok = false;
+        const double gradient = bank.evaluateGroup(22, in, &ok);
+        in[29] = ok ? gradient : 0.024;
+
+        double relativeMiss[2] = {0.0, 0.0};
+        for (int set = 0; set < 2; ++set) {
+            bool got = false;
+            const double value =
+                bank.evaluateGroup(17, in, &got, scap::NeuralActivation::SoftSign, set);
+            QVERIFY2(got, c.name);
+            relativeMiss[set] = std::fabs(value - c.tracedEngineOut) / c.tracedEngineOut;
+        }
+
+        // The matching set is within one percent and the other is nowhere near,
+        // so the two are never in danger of being confused.
+        QVERIFY2(relativeMiss[c.matchingSet] < 0.01, c.name);
+        QVERIFY2(relativeMiss[1 - c.matchingSet] > 0.30, c.name);
+    }
+}
+
 // Two calls into qnhpat_ recorded from traced runs, with the arguments as the
 // original received them — pressure already in pascals, elevation already in
 // metres — and the value it returned in st(0).

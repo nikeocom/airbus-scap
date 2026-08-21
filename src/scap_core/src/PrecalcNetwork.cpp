@@ -202,7 +202,8 @@ const PrecalcGroup *PrecalcBank::groupByCode(int code) const
 double PrecalcBank::evaluateGroup(int groupCode,
                                   const std::unordered_map<int, double> &inputsByCode,
                                   bool *ok,
-                                  NeuralActivation activation) const
+                                  NeuralActivation activation,
+                                  int networkSet) const
 {
     const auto fail = [ok]() {
         if (ok)
@@ -223,8 +224,10 @@ double PrecalcBank::evaluateGroup(int groupCode,
         query[i] = it->second;
     }
 
-    const int begin = group->firstNetworkIndex;
-    const int end = std::min(begin + group->networkCount, static_cast<int>(networks.size()));
+    const int perSet = group->networksPerSet();
+    const int set = std::clamp(networkSet, 0, group->setCount - 1);
+    const int begin = group->firstNetworkIndex + set * perSet;
+    const int end = std::min(begin + perSet, static_cast<int>(networks.size()));
     if (begin >= end)
         return fail();
 
@@ -838,6 +841,33 @@ PrecalcNetworkLoader::LoadResult PrecalcNetworkLoader::parse(const std::string &
             {Diagnostic::Severity::Warning,
              "Precalc weight stream has " + str::number(static_cast<long long>(weights.size()) - pos) + " trailing value(s)",
              source, 0});
+    }
+
+    // A handful of groups carry more than one complete set of networks, and the
+    // file gives no count. What it does give is that every other group in the
+    // bank carries exactly one set of the same size, so the size that most
+    // groups share is one set, and a group holding a whole multiple of it holds
+    // that many. Across the banks shipped here the multiple is always two and
+    // always on the same four groups: both accelerate-stop distances and both
+    // V1/VR limits, which are the quantities that depend on how the runway
+    // brakes.
+    std::unordered_map<int, int> countFrequency;
+    for (const PrecalcGroup &g : bank.groups)
+        ++countFrequency[g.networkCount];
+    int singleSetSize = 0;
+    int bestFrequency = 0;
+    for (const auto &entry : countFrequency) {
+        if (entry.second > bestFrequency
+            || (entry.second == bestFrequency && entry.first > singleSetSize)) {
+            bestFrequency = entry.second;
+            singleSetSize = entry.first;
+        }
+    }
+    if (singleSetSize > 0) {
+        for (PrecalcGroup &g : bank.groups) {
+            if (g.networkCount > singleSetSize && g.networkCount % singleSetSize == 0)
+                g.setCount = g.networkCount / singleSetSize;
+        }
     }
 
     result.diagnostics.push_back({Diagnostic::Severity::Info,

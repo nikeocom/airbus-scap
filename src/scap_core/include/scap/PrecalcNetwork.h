@@ -70,6 +70,16 @@ struct PrecalcGroup {
     std::vector<std::vector<int>> rawAxisRecords; // remaining metadata records (grid definition)
     std::pair<double, double> outputRange = {0.0, 0.0}; // union across the group's networks
 
+    // How many complete sets of networks the group carries. Nearly every group
+    // carries one. The groups that answer questions about stopping — the two
+    // accelerate-stop distances and the two V1/VR limits — carry two in the
+    // banks that support a runway other than dry, one set per state, and the
+    // caller says which it wants. Where the state is not in the query the sets
+    // are indistinguishable, which is why the choice cannot live in here.
+    int setCount = 1;
+
+    int networksPerSet() const { return setCount > 0 ? networkCount / setCount : networkCount; }
+
     PrecalcOutputKind outputKind() const { return precalcOutputKind(outputRange.first, outputRange.second); }
 };
 
@@ -87,10 +97,14 @@ struct PrecalcBank {
     // network whose trained box covers the query is evaluated on its own, with
     // no blending across the group. Returns false in *ok when the group/codes
     // are unknown.
+    // networkSet picks among the group's sets (see PrecalcGroup::setCount). It
+    // is ignored by the groups that carry only one, so a caller that does not
+    // care can leave it alone.
     double evaluateGroup(int groupCode,
                          const std::unordered_map<int, double> &inputsByCode,
                          bool *ok = nullptr,
-                         NeuralActivation activation = NeuralActivation::SoftSign) const;
+                         NeuralActivation activation = NeuralActivation::SoftSign,
+                         int networkSet = 0) const;
 
     // Partition-of-unity blend across the group's networks, kept for comparison
     // against the single-network selection recovered from the exe1ne_ trace.

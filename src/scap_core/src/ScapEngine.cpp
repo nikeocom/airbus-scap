@@ -85,6 +85,10 @@ double firstObstacleDistanceM(const ScapCase &scapCase)
 struct PrecalcQuery {
     double v2VsRatio = 0.0;             // <= 0 falls back to POPT(8)
     const PrecalcBank *bank = nullptr;  // enables the group-22 gradient input
+    // Which set of networks the braking groups answer from. The rule that picks
+    // it is not known yet, so this stays at the first set; see the note beside
+    // the field constraints below.
+    int networkSet = 0;
 };
 
 std::unordered_map<int, double> buildPrecalcInputs(const ScapCase &scapCase,
@@ -173,7 +177,9 @@ double solvePrecalcWeightLimit(const PrecalcBank &bank,
         double governing = -std::numeric_limits<double>::infinity();
         for (const int code : present) {
             bool ok = false;
-            const double value = bank.evaluateGroup(code, inputs, &ok);
+            const double value = bank.evaluateGroup(code, inputs, &ok,
+                                                    NeuralActivation::SoftSign,
+                                                    query.networkSet);
             if (!ok)
                 return std::numeric_limits<double>::quiet_NaN();
             governing = std::max(governing, value);
@@ -469,20 +475,26 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         //   18 -> 2867.688  all-engine accelerate-stop
         // Each reported distance is the larger of its pair, which is why the
         // trio published in CLIMIT is exactly max(14,13), max(12,11), max(17,18).
-        // Which declared distance sits in which RWYD slot was settled by reading
-        // the bounds the original loads into its constraint vector for two
-        // fixtures whose runways differ in the right way. TEST_1 declares 3700,
-        // 3700 and 4100; TEST_4 declares 2220, 2500 and 2220. The traced bounds
-        // are ASDA 4100/2220, TODA 3700/2500 and TORA 3700/2220, which pins each
-        // one to a single slot:
-        //   RWYD(3) take-off run available
-        //   RWYD(4) take-off distance available
-        //   RWYD(5) accelerate-stop distance available
-        // The last two were the wrong way round here, which mattered most on
-        // TEST_4, the one case where the three distances are not all equal.
+        // Which declared distance sits in which RWYD slot is fixed by the golden
+        // reports, whose CLIMIT entries the original labels itself: slots 10, 11
+        // and 12 are the take-off run, take-off distance and accelerate-stop
+        // distance. TEST_4 is the case that decides it, because its three
+        // declared distances differ and one of them binds — its accelerate-stop
+        // distance reaches 2499.57 against a declared 2500, and 2500 is RWYD(4).
+        // TORA and TODA then follow, since a take-off distance available can
+        // never be shorter than the run available and TEST_1 declares 3700 and
+        // 4100.
+        // The accelerate-stop groups carry two complete sets of networks, and
+        // which one answers is the largest single error left. TEST_1 is
+        // reproduced by the first set to a millimetre and TEST_4, whose
+        // accelerate-stop distance is what binds, by the second to 0.55 percent
+        // against 33 percent from the first. What picks the set is not known.
+        // It is not POPT(14): TEST_2 declares the same value as TEST_4 and
+        // needs the first set, and TEST_3 sits between the two. Until that is
+        // read out of the original, every query goes to the first set.
         const double takeoffRunAvailable = runwayLength;
-        const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
-        const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
+        const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
+        const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
         const struct {
             std::initializer_list<int> groupCodes;
             double available;

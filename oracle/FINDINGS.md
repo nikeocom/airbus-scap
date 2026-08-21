@@ -445,6 +445,57 @@ Each family holds two slots and the published list gives each exactly two
 codes, one all-engine and one engine-out, which is a good sign the reading is
 right. Which slot of a pair is the engine-out one still needs the values.
 
+## Which runway distance sits in which input slot
+
+The two fixtures above also settle the input side, because the bounds the
+original loads are the declared distances themselves. TEST_1's runway block
+gives `RWYD(3)` 3700, `RWYD(4)` 3700, `RWYD(5)` 4100; TEST_4's gives 2220,
+2500, 2220. Lining those up against the bounds leaves one assignment:
+
+| slot | TEST_1 | TEST_4 | what it is |
+| ---- | ------ | ------ | ---------- |
+| `RWYD(3)` | 3700 | 2220 | take-off run available |
+| `RWYD(4)` | 3700 | 2500 | take-off distance available |
+| `RWYD(5)` | 4100 | 2220 | accelerate-stop distance available |
+
+TEST_1 alone cannot tell `RWYD(3)` from `RWYD(4)`, and it was the only fixture
+with unequal distances until TEST_4 arrived, which is how the engine came to
+have the last two swapped.
+
+The bounds sit a tenth of a metre under the declared value — 4099.9 for 4100,
+2499.9 for 2500 — in every case seen so far. Where that margin is applied is
+not yet known.
+
+## Pressure altitude: `qnhpat_`
+
+`qnhpat_(pressure, elevation)` returns the pressure altitude and is a plain
+implementation of the standard atmosphere. Its callers hand it pressure in
+pascals and elevation in metres; the case file holds hectopascals and feet, so
+the conversion happens above it. Traced calls:
+
+| case | pressure | elevation | returns |
+| ---- | -------- | --------- | ------- |
+| TEST_1 | 101900 | 189.2808 | 141.525925 |
+| TEST_4 | 96000 | 445.9224 | 898.928711 |
+
+Above the tropopause pressure of 22632.0391 Pa it computes
+
+    (1 - (P / 101325) ** 0.190263107) * 44330.7695 + elevation
+
+and every constant in it comes from the literal pool beside the routine. Both
+traced values reproduce exactly. Below the tropopause it keeps that term and
+adds `63588.1484 - 6341.61621 * ln(P)`, the two halves cancelling at the
+tropopause so the result stays continuous; no traced run reaches that branch,
+since a takeoff QNH is nowhere near it.
+
+The routine caches its last argument pair and answer, and returns 9e20 for a
+pressure at or below 1e-9. Neither affects a caller passing a real QNH.
+
+This matters to accuracy more than its size suggests. TEST_4's QNH of 960 hPa
+adds 453 m to a 446 m field, nearly doubling the altitude the aeroplane
+performs at, and it is the largest single difference between that case and the
+three that came before it.
+
 Slots holding -1e10 are inactive for the case; 36 to 43 carry placeholder
 bounds of 1e7 and 0.01 and never bind. Slot 45 closing at the converged weight
 is consistent with the report, which gives `WEIGHT LIMITED OBS` and
@@ -482,6 +533,16 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
   settled — ASDA, TODA and TORA hold two slots each — but the bounds within a
   pair are identical, so separating them needs the values.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
+- Why TEST_4 still comes out 22% heavy on the field limit even with the
+  declared distances in their right slots. The golden report has the take-off
+  distance reaching 2499.57 against a TODA of 2500, so TODA binds; our bank
+  solve puts the same limit at 60799 kg against the original's 49739.8. The
+  case also differs in ways nothing has been traced against yet: `POPT(14)` is
+  1 rather than 0, the runway falls a full percent, and the wind is 15 kt on
+  the tail. Which of those the bank is meant to see, and through which input,
+  is the next thing to trace.
+- What `POPT(14)` selects. It is 0 in TEST_1 to TEST_3 and 1 in TEST_4, and
+  nothing in the bank query reflects it today.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible
   marker, and the other was not observed with its state populated.

@@ -1,5 +1,6 @@
 add_library(scap_core STATIC
     src/AeroLabelTable.cpp
+    src/Atmosphere.cpp
     src/BrakeEnergySolver.cpp
     src/WeightLimitSolver.cpp
     src/ConfigParser.cpp

@@ -2,6 +2,7 @@
 
 #include "scap/AeroLabelTable.h"
 #include "scap/AircraftDataIndex.h"
+#include "scap/Atmosphere.h"
 #include "scap/BrakeEnergySolver.h"
 #include "scap/PrecalcNetwork.h"
 #include "scap/WeightLimitSolver.h"
@@ -52,12 +53,21 @@ void appendDiagnostics(std::vector<Diagnostic> &target, const std::vector<Diagno
 constexpr double kFeetToMetres = 0.3048;
 constexpr double kKnotsToMetresPerSecond = 0.514444;
 
+// Set SCAP_DEBUG_WEIGHTS to watch the limit weights as they are decided. The
+// neural bank and the heuristics disagree badly outside the conditions the
+// heuristics were fitted on, and this is how to see which one won.
+void debugWeight(const char *what, double value)
+{
+    static const bool enabled = std::getenv("SCAP_DEBUG_WEIGHTS") != nullptr;
+    if (enabled)
+        std::fprintf(stderr, "  %-24s %12.3f\n", what, value);
+}
+
 double pressureAltitudeFtFromCase(const ScapCase &scapCase)
 {
     const double elevationFt = blockValue(scapCase, "RWYD", 1, 0.0);
     const double qnhHpa = blockValue(scapCase, "XMET", 5, 1013.25);
-    return elevationFt
-        + 145366.45 * (1.0 - std::pow(qnhHpa / 1013.25, 0.190284));
+    return pressureAltitudeFt(qnhHpa, elevationFt);
 }
 
 double firstObstacleDistanceM(const ScapCase &scapCase)
@@ -459,9 +469,20 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         //   18 -> 2867.688  all-engine accelerate-stop
         // Each reported distance is the larger of its pair, which is why the
         // trio published in CLIMIT is exactly max(14,13), max(12,11), max(17,18).
+        // Which declared distance sits in which RWYD slot was settled by reading
+        // the bounds the original loads into its constraint vector for two
+        // fixtures whose runways differ in the right way. TEST_1 declares 3700,
+        // 3700 and 4100; TEST_4 declares 2220, 2500 and 2220. The traced bounds
+        // are ASDA 4100/2220, TODA 3700/2500 and TORA 3700/2220, which pins each
+        // one to a single slot:
+        //   RWYD(3) take-off run available
+        //   RWYD(4) take-off distance available
+        //   RWYD(5) accelerate-stop distance available
+        // The last two were the wrong way round here, which mattered most on
+        // TEST_4, the one case where the three distances are not all equal.
         const double takeoffRunAvailable = runwayLength;
-        const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
-        const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
+        const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
+        const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
         const struct {
             std::initializer_list<int> groupCodes;
             double available;
@@ -483,11 +504,14 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
                 ? solved
                 : std::min(neuralFieldWeight, solved);
         }
+        debugWeight("field, neural", neuralFieldWeight);
+        debugWeight("field, heuristic", heuristicFieldWeight);
         if (isFiniteWeight(neuralFieldWeight)) {
             fieldWeight = preferNeuralWeight(neuralFieldWeight, heuristicFieldWeight,
                                              kFieldRelativeTolerance,
                                              kFieldAbsoluteToleranceKg);
         }
+        debugWeight("field, chosen", fieldWeight);
 
         const double neuralFsgWeight = solvePrecalcWeightLimit(
             *precalcBank, scapCase, {21}, kRequiredFirstSegmentGradient, 37000.0,

@@ -336,25 +336,55 @@ that addresses the report label block and which writes each line with its own
 Fortran output, and the individual write for the limitation code line has not
 been located yet.
 
-Running three cases and reading the reports next to what `molita_` returned
-on its last call gives the translation directly:
+Running four cases and reading the reports next to what `molita_` returned on
+its last call gives the translation directly:
 
 | case   | `molita_` slots | printed codes |
 | ------ | --------------- | ------------- |
 | TEST_1 | 45, 15          | 19, 12        |
 | TEST_2 | 46, 13          | 19, 6         |
 | TEST_3 | 45, 13          | 19, 6         |
+| TEST_4 | 13, 17          | 6, 9          |
 
-So slot 45 and slot 46 both print as 19, slot 15 prints as 12, and slot 13
-prints as 6. The map is many-to-one, which fits: 45 and 46 are the two
-obstacle-clearance slots and the report has a single obstacle code.
+TEST_4 is the one case where the first code is not 19, which is what makes it
+useful here: it puts slot 13 in the leading position and confirms it prints as
+6 there just as it does in second position, so the map does not depend on rank.
+
+So the map now reads:
+
+| slot | prints as | seen in                | slot's meaning         |
+| ---- | --------- | ---------------------- | ---------------------- |
+| 45   | 19        | TEST_1, TEST_3         | obstacle clearance     |
+| 46   | 19        | TEST_2                 | obstacle clearance     |
+| 15   | 12        | TEST_1                 | V1/VR ratio            |
+| 13   | 6         | TEST_2, TEST_3, TEST_4 | distance against TODA  |
+| 17   | 9         | TEST_4                 | speed floor, VMCG/VMCA |
+
+It is many-to-one, which fits: 45 and 46 are the two obstacle-clearance slots
+and the report carries a single obstacle code.
+
+Reproduce the TEST_4 row with:
+
+```bash
+python3 scripts/gen_tracer.py --symbols molita_ --returns molita_ \
+    --watch-on molita_ --watch 'molita_$ACTCON:i:10' 'molita_$CLOCON:i:10' \
+    --out oracle/trace_gen.c
+ARGS=4 ARRAYS="molita_:1:45" ./oracle/trace_case.sh moli_T4 "EXE test/TEST_4.IN"
+```
+
+That run also shows 47 seeded into `ACTCON` by the `colita_` path, a third
+value in the obstacle family after 45 and 46, though not on the call that
+feeds the report. Note that the traced Linux run gives 49740.324 against the
+49739.844 in the fixture, which came from the Windows executable; the codes
+agree exactly, so the half-kilogram is a platform difference and not the
+tracer, which stays transparent.
 
 The translation is not a lookup. Searching the whole binary for an array of
-bytes, shorts or words carrying those four values at those four positions,
-both zero- and one-based, finds nothing, so the codes are computed in
-instructions rather than read from a table. `LISCON` is not it either: it
-contains neither 45 nor 46, and neither the value at a slot's position nor a
-slot's position in the list reproduces the map.
+bytes, shorts or words carrying these values at these positions, both zero-
+and one-based, finds nothing, so the codes are computed in instructions rather
+than read from a table. `LISCON` is not it either: it contains neither 45 nor
+46, and neither the value at a slot's position nor a slot's position in the
+list reproduces the map.
 
 One correction to an earlier note here: `colita_` holding 45 is not evidence
 that the slot `dwcata_` chose reaches the report. `ouprta_` fills that block
@@ -410,7 +440,7 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 
 - What `AFMLIM(2)` is, and which routine computes it.
 - The write inside `runscap_` that prints the limitation code, which is where
-  a slot becomes 19 or 12. Four points of the map are known from the traces
+  a slot becomes 19 or 12. Five points of the map are known from the traces
   above, but not the rule.
 - Which of the repeated distance slots is which. Four of them share the TODA
   bound and two share ASDA, so telling the all-engine case from the

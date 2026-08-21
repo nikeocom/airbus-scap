@@ -336,34 +336,53 @@ that addresses the report label block and which writes each line with its own
 Fortran output, and the individual write for the limitation code line has not
 been located yet.
 
-Running four cases and reading the reports next to what `molita_` returned on
-its last call gives the translation directly:
+### The published code list
 
-| case   | `molita_` slots | printed codes |
-| ------ | --------------- | ------------- |
-| TEST_1 | 45, 15          | 19, 12        |
-| TEST_2 | 46, 13          | 19, 6         |
-| TEST_3 | 45, 13          | 19, 6         |
-| TEST_4 | 13, 17          | 6, 9          |
+The limitation codes the report prints are documented, which turns the problem
+around: instead of collecting map points one fixture at a time, each code can
+be matched against a constraint whose meaning is already known.
 
-TEST_4 is the one case where the first code is not 19, which is what makes it
-useful here: it puts slot 13 in the leading position and confirms it prints as
-6 there just as it does in second position, so the map does not depend on rank.
+| code | limitation | code | limitation |
+| ---- | ---------- | ---- | ---------- |
+| 1  | Weight < maximum takeoff weight | 17 | Acceleration third segment |
+| 2  | TOD all engine < TODA           | 18 | Final takeoff gradient |
+| 3  | TOD 1 engine out < TODA         | 19 | Obstacles regulatory clearance |
+| 5  | ASD 1 engine out < ASDA         | 20 | TOR 1 engine out < TORA |
+| 6  | ASD all engine < ASDA           | 21 | TOR all engine < TORA |
+| 9  | Vmcg < Vef                      | 22 | V1/VR > V1/VR min |
+| 10 | Vlof < V tire limit             | 23 | V1/VR < V1/VR max |
+| 12 | Braking energy < maximum energy | 27 | Climb gradient during second segment path |
+| 13 | VR and V2 versus Vmca           | 28 | Gross level-off constraint |
+| 14 | First segment gradient          | 29 | Height of turn |
+| 15 | Second segment gradient         | 30 | V2 and V35 ft versus VMU |
 
-So the map now reads:
+Codes 4, 7, 8, 11, 16, 24, 25 and 26 are unused.
 
-| slot | prints as | seen in                | slot's meaning         |
-| ---- | --------- | ---------------------- | ---------------------- |
-| 45   | 19        | TEST_1, TEST_3         | obstacle clearance     |
-| 46   | 19        | TEST_2                 | obstacle clearance     |
-| 15   | 12        | TEST_1                 | V1/VR ratio            |
-| 13   | 6         | TEST_2, TEST_3, TEST_4 | distance against TODA  |
-| 17   | 9         | TEST_4                 | speed floor, VMCG/VMCA |
+### The last `ACTCON` is not the printed pair — retraction
 
-It is many-to-one, which fits: 45 and 46 are the two obstacle-clearance slots
-and the report carries a single obstacle code.
+Reading the report next to whatever `molita_` left in `ACTCON` on its final
+call looked like it gave the translation directly, and produced this:
 
-Reproduce the TEST_4 row with:
+| case   | final `ACTCON` | printed codes |
+| ------ | -------------- | ------------- |
+| TEST_1 | 45, 15         | 19, 12        |
+| TEST_2 | 46, 13         | 19, 6         |
+| TEST_3 | 45, 13         | 19, 6         |
+| TEST_4 | 13, 17         | 6, 9          |
+
+Slot 13 appearing against code 6 in three separate cases made that pairing
+look settled. The published list disproves it. Code 6 is `ASD all engine <
+ASDA`, but slot 13 is bounded by TODA, not ASDA — see the distance slots
+below, where TEST_4's geometry separates the two. So the shortcut is wrong and
+every pairing drawn from it is withdrawn.
+
+What survives is what agrees on meaning rather than on this reading. Slot 45
+holds an obstacle clearance in metres and code 19 is the obstacle clearance;
+slot 17 holds a speed floor of 54.38 m/s, which is 105.7 kt, and code 9 is
+`Vmcg < Vef`. Both are consistent, but neither is established until the write
+inside `runscap_` is read.
+
+Reproduce the TEST_4 trace with:
 
 ```bash
 python3 scripts/gen_tracer.py --symbols molita_ --returns molita_ \
@@ -372,12 +391,11 @@ python3 scripts/gen_tracer.py --symbols molita_ --returns molita_ \
 ARGS=4 ARRAYS="molita_:1:45" ./oracle/trace_case.sh moli_T4 "EXE test/TEST_4.IN"
 ```
 
-That run also shows 47 seeded into `ACTCON` by the `colita_` path, a third
-value in the obstacle family after 45 and 46, though not on the call that
-feeds the report. Note that the traced Linux run gives 49740.324 against the
-49739.844 in the fixture, which came from the Windows executable; the codes
-agree exactly, so the half-kilogram is a platform difference and not the
-tracer, which stays transparent.
+That run also shows 47 seeded into `ACTCON` through the `colita_` path, a
+third value in the obstacle family after 45 and 46. Its traced weight is
+49740.324 against the 49739.844 in the fixture, which came from the Windows
+executable; the printed codes agree exactly, so the half-kilogram is a
+platform difference and not the tracer, which stays transparent.
 
 The translation is not a lookup. Searching the whole binary for an array of
 bytes, shorts or words carrying these values at these positions, both zero-
@@ -401,7 +419,8 @@ vector legible. Values below are TEST_1 at about 78000 kg.
 | --- | --- | --- | --- |
 | 1, 2 | 1.400 / 1.130 | 1.136 | V2/VS ceiling and floor |
 | 3, 18 | 4099.9 | 2128 / 2520 | accelerate-stop against ASDA |
-| 4, 13, 14, 19 | 3699.9 | 1990 … 2704 | take-off distances and runs against TODA/TORA |
+| 13, 14 | 3699.9 | 1990 … 2704 | take-off distance against TODA |
+| 4, 19 | 3699.9 | 1990 … 2704 | take-off run against TORA |
 | 5, 6 | 100.574 | 82.7 / 80.5 | tyre speed, in m/s — the limit is 195.52 kt |
 | 7, 8, 17, 26 | 55.2 … 61.9 | 75 … 79 | speed floors in m/s, VMCG/VMCA family |
 | 15, 16, 20, 21 | 0.99995 / 0.84 / 1 | 0.86 … 1.0 | V1/VR ratios |
@@ -409,6 +428,22 @@ vector legible. Values below are TEST_1 at about 78000 kg.
 | 30 | 1798 | 808 | the quantity the FSG solve drives, target `AFMLIM(2)` |
 | 31, 32, 33 | 0.523594 | 0 | 30 degrees, three bank-angle slots |
 | 45 | 10.718 | 10.716 | obstacle clearance in metres, the binding one |
+
+The three distance families are told apart by running two fixtures whose
+runways differ in the right way. TEST_1 has ASDA 4100 against TORA and TODA
+both 3700, which isolates ASDA; TEST_4 has TODA 2500 against ASDA and TORA
+both 2220, which isolates TODA. Neither case alone is enough, and together
+they leave no ambiguity:
+
+| slot | TEST_1 bound | TEST_4 bound | family | matching codes |
+| ---- | ------------ | ------------ | ------ | -------------- |
+| 3, 18 | 4099.9 | 2219.9 | ASDA | 5, 6 |
+| 13, 14 | 3699.9 | 2499.9 | TODA | 2, 3 |
+| 4, 19 | 3699.9 | 2219.9 | TORA | 20, 21 |
+
+Each family holds two slots and the published list gives each exactly two
+codes, one all-engine and one engine-out, which is a good sign the reading is
+right. Which slot of a pair is the engine-out one still needs the values.
 
 Slots holding -1e10 are inactive for the case; 36 to 43 carry placeholder
 bounds of 1e7 and 0.01 and never bind. Slot 45 closing at the converged weight
@@ -439,12 +474,13 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- The write inside `runscap_` that prints the limitation code, which is where
-  a slot becomes 19 or 12. Five points of the map are known from the traces
-  above, but not the rule.
-- Which of the repeated distance slots is which. Four of them share the TODA
-  bound and two share ASDA, so telling the all-engine case from the
-  engine-out one needs the values, not the bounds.
+- The write inside `runscap_` that prints the limitation code. The published
+  code list narrows what each code can mean, but the routine that turns a
+  constraint into one is still unread, and the `ACTCON` shortcut that seemed
+  to answer it has been withdrawn.
+- Which slot of each distance pair is the engine-out one. The families are now
+  settled — ASDA, TODA and TORA hold two slots each — but the bounds within a
+  pair are identical, so separating them needs the values.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible

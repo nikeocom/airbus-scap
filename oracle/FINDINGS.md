@@ -534,11 +534,43 @@ site 105 times and network 28 from the second the same 105 times, in step.
 Network 28 takes one input more than network 22 — eleven against ten — and the
 extra input's range, 1384.47 to 4535.83, is the output range of the network
 before it. So the second call refines the first, taking its answer as an input.
-TEST_1 never made the second call, and blocks 0 and 1 both hold networks of
-both shapes, so what turns the refinement on is not the block alone.
 
-This is the largest identified gap left in the bank: block 1 of group 17 answers
-2119.9 where the original reports 2495.3, and the refinement is the difference.
+Every block has the same shape: one network trained over the whole block
+followed by refinements, and the group header says what each refinement stands
+for. After the condition list it gives a count of keys and then each key with
+its levels, and the levels add up to the number of refinements in a block
+exactly — 10 in group 11, 21 in group 17, in every group of every bank here.
+Flattening the keys in file order puts each refinement behind the block network
+in the order the file lists them.
+
+The refinement any takeoff reaches is the one keyed 19, and it is the sixth in
+groups 17 to 20. Which quantity the key names has not been read out of the
+original, but what it selects is settled from both sides: the four groups
+carrying it are exactly the four that ever ran a refinement across seventeen
+traced runs, and the thirty carrying none never refined. It runs on every
+runway but the dry one, and forcing a dry fixture wet switches it on.
+
+## What `perfne_` is handed
+
+`perfne_(code, weight, V1/VR, V2/Vs, ...)`. Only these move between calls; the
+air, the runway and the configuration are set once into `neuron_$PENALT` and
+read from there. Taking the last call of each fixture gives the query the
+original had converged on, and against those the bank now agrees with it on the
+accelerate-stop distance everywhere:
+
+| case | condition | block | ours | original | miss |
+| ---- | --------- | ----- | ---- | -------- | ---- |
+| TEST_1 | dry | 0 | 2961.192 | 2961.191 | 0.00% |
+| TEST_2 | wet | 1 | 3212.391 | 3185.752 | 0.84% |
+| TEST_3 | contaminated | 8 | 2228.149 | 2219.900 | 0.37% |
+| TEST_4 | wet | 1 | 2510.118 | 2495.345 | 0.59% |
+
+This retires the entry that said TEST_2 and TEST_3 matched neither answer. They
+were being asked at the wrong weight and speed ratios and out of the wrong part
+of the bank at once. The dry case is exact because it is the block network
+alone; the rest carry the refinement, and what is left over there is the one
+input the bank is not handed — the climb gradient, which the caller supplies and
+which is still estimated here.
 
 ## Pressure altitude: `qnhpat_`
 
@@ -607,17 +639,21 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
   settled — ASDA, TODA and TORA hold two slots each — but the bounds within a
   pair are identical, so separating them needs the values.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
-- What turns on the second network `perfne_` runs over the first. The block is
-  settled and the refinement is not, and on a wet runway that leaves group 17
-  a sixth short. Both blocks hold networks of both shapes, so the trigger is
-  something the phase change carries rather than the block.
-- Which network within a block answers, when the block holds more than one of
-  the first shape. Every traced run used the block's first, but a run that
-  moves further across the envelope would have to reach the others, and the
-  arithmetic that indexes them is not read yet.
+- Which quantity refinement key 19 names. What it selects is pinned from both
+  sides, but the name would say whether the runway is the only thing that ever
+  turns it on.
+- The climb-gradient input. It is the one bank input the caller supplies rather
+  than the case, and it is still estimated here. It is what the last half
+  percent on the refined runways is made of.
 - Which runway states map to condition codes 3 and 5. States 2 and 3 abort on
   TEST_4 before a network is reached, so only the pattern either side of them
   is evidence.
+- Which reported weight each solve feeds. The bank now agrees with the original
+  on TEST_2's accelerate-stop distance, and the weight where that distance
+  reaches the declared 3220 m is the reported maximum take-off weight, not the
+  reported field length limited weight of 81079.8. The engine files it under
+  the latter, which is why its neural answer looks 10% wrong there while the
+  quantity behind it is right.
 - The heuristic gate. `preferNeuralWeight` hands a limit back to the fitted
   fallback whenever the bank disagrees by more than 5% or 500 kg, which is what
   keeps TEST_4 reporting 73358 instead of the bank's own 51578 against a

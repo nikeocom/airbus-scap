@@ -315,7 +315,9 @@ double PrecalcBank::evaluateGroup(int groupCode,
             const NeuralNetwork &net = networks.at(static_cast<std::size_t>(index));
             if (static_cast<int>(net.inputRanges.size()) == nin + 1) {
                 std::vector<double> extended = query;
-                extended.push_back(blockValue);
+                // The original stores the block network's answer as a single
+                // before handing it on, so the refinement sees the rounded one.
+                extended.push_back(static_cast<float>(blockValue));
                 if (ok)
                     *ok = true;
                 return net.evaluate(extended, activation);

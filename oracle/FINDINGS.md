@@ -481,40 +481,64 @@ The constraint bounds sit a tenth of a metre under the declared value — 4099.9
 for 4100, 2499.9 for 2500 — in every case seen so far. Where that margin is
 applied is not yet known.
 
-## The braking groups carry two sets of networks
+## A group's networks are blocks, one per runway condition
 
-Group 17 in `xe214g02.pre` holds 286 networks where nearly every other group
-holds 143. So do groups 18, 19 and 20, and no others. The four are both
-accelerate-stop distances and both V1/VR limits — exactly the quantities that
-depend on how well the runway brakes. `xc211j01.pre` doubles the same four.
+`perfne_` never blends. It picks one network, and it picks it by arithmetic —
+the routine contains no floating-point comparison at all, so nothing is being
+tested against a trained box. Which network it reached can be read out of a
+trace directly: the tracer dereferences `exe1ne_`'s weight pointer, so each
+call prints the first weight of the network it ran, and matching that against
+the bank names the network.
 
-They are two complete sets, and which one answers changes everything. Setting
-the selector against the values traced out of the original, at the weight each
-case reports:
+Doing that for a whole run says the choice is made once and kept:
 
-| case | `POPT(14)` | original, code 17 | first set | second set |
-| ---- | ---------- | ----------------- | --------- | ---------- |
-| TEST_1 | 0 | 2961.191 | 2961.192 | 5224.983 |
-| TEST_2 | 1 | 3185.752 | 2576.006 | 4624.592 |
-| TEST_3 | 5 | 2219.900 | 1409.306 | 2992.702 |
-| TEST_4 | 1 | 2495.345 | 1658.818 | 2481.741 |
+| case | `POPT(14)` | group 11, 143 networks | group 17, 286 networks |
+| ---- | ---------- | ---------------------- | ---------------------- |
+| TEST_1 | 0 | 0 | 0 |
+| TEST_2 | 1 | 0 then 11 | 0 then 22, 28 |
+| TEST_3 | 5 | 0 then 88 | 0 then 176, 182 |
+| TEST_4 | 1 | 0 then 11 | 0 then 22, 28 |
 
-TEST_1 is reproduced by the first set to a millimetre and TEST_4 by the second
-to half a percent. Those two are settled.
+Every run opens on network 0 and then moves to one other network, never back.
+The numbers are multiples of a block size: group 11 is 13 blocks of 11 and
+group 17 is 13 blocks of 22, and the runs sit in blocks 0, 1 and 8. The group's
+metadata says as much — after the group code it carries a count and a list of
+that many condition codes, 13 of them for these groups, and `networkCount`
+divides by the list length in every group of every bank shipped here. Groups
+that cannot care about the runway, like the VMU group 9, carry one block.
 
-What is not settled is the rule. `POPT(14)` is the obvious candidate and it
-does not work: TEST_2 declares the same 1 as TEST_4 and needs the first set,
-which the end-to-end run confirms — forcing it onto the second set collapses
-its weight from 78727 to 54887 against a reported 81079. TEST_2 and TEST_3 land
-between the sets and match neither, and sweeping the packs and anti-ice inputs
-moves them by two percent, nowhere near enough to close the gap. `POPT(15)`
-separates TEST_2 from TEST_4, but the original ignores it entirely: sweeping it
-across 0, 5, 10 and 20 leaves every TEST_4 output unchanged to the last digit.
+`POPT(14)` chooses the block, through the codes in that list. Rerunning TEST_4
+with the state swept gives 0 → code 1, 1 → code 2, 4 → code 7 and 5 → code 9;
+states 2 and 3 abort before a network is reached, and the depth `POPT(15)` does
+not move the block. Codes 1 and 2 are the dry and the wet runway, and the
+contaminated states take the odd codes from 7 up, which leaves the even ones
+between them for the second depth each contaminant was trained at.
 
-`POPT(14)` itself behaves like a switch rather than a code. On TEST_4 only the
-value 1 produces a result at all; 0, 2, 3, 4, 5 and 6 all return the
-no-solution marker. On TEST_1 both 0 and 1 compute, and 1 lowers the field
-limit from 84828.891 to 83467.750.
+That the block is the whole story for a dry runway is exact: TEST_1's traced
+2961.191 out of group 17 comes back as 2961.192 from block 0, and every other
+block is 8 to 76 percent away.
+
+This replaces an earlier reading of the same four groups as carrying two sets
+of 143 networks, one per runway state. It was wrong. Networks 22 and 28 both
+sit in the first 143, and the second half is blocks 7 through 12 — snow and
+ice. The 0.55 percent that the "second set" scored on TEST_4 was block 8, a
+contaminated block, agreeing with a wet answer by accident.
+
+## Groups run a second network on top of the first
+
+`perfne_` calls `exe1ne_` from two places, and the trace tells them apart by
+caller address. The second one ran only for the 286-network groups and only in
+the second phase: TEST_4's group 17 evaluated network 22 from the first call
+site 105 times and network 28 from the second the same 105 times, in step.
+
+Network 28 takes one input more than network 22 — eleven against ten — and the
+extra input's range, 1384.47 to 4535.83, is the output range of the network
+before it. So the second call refines the first, taking its answer as an input.
+TEST_1 never made the second call, and blocks 0 and 1 both hold networks of
+both shapes, so what turns the refinement on is not the block alone.
+
+This is the largest identified gap left in the bank: block 1 of group 17 answers
+2119.9 where the original reports 2495.3, and the refinement is the difference.
 
 ## Pressure altitude: `qnhpat_`
 
@@ -583,14 +607,17 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
   settled — ASDA, TODA and TORA hold two slots each — but the bounds within a
   pair are identical, so separating them needs the values.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
-- What chooses between the two sets of networks in the braking groups. This is
-  now the largest single error: with the first set TEST_4's accelerate-stop
-  distance comes out 33% short, so the constraint that should bind never does
-  and the field limit lands 22% heavy. `POPT(14)` and `POPT(15)` are both ruled
-  out above. Reading it out of the original means finding where `perfne_`
-  picks a network for group 17 and what it consults.
-- Why TEST_2 and TEST_3 match neither set. Both sit between them, which no
-  input swept so far explains.
+- What turns on the second network `perfne_` runs over the first. The block is
+  settled and the refinement is not, and on a wet runway that leaves group 17
+  a sixth short. Both blocks hold networks of both shapes, so the trigger is
+  something the phase change carries rather than the block.
+- Which network within a block answers, when the block holds more than one of
+  the first shape. Every traced run used the block's first, but a run that
+  moves further across the envelope would have to reach the others, and the
+  arithmetic that indexes them is not read yet.
+- Which runway states map to condition codes 3 and 5. States 2 and 3 abort on
+  TEST_4 before a network is reached, so only the pattern either side of them
+  is evidence.
 - The heuristic gate. `preferNeuralWeight` hands a limit back to the fitted
   fallback whenever the bank disagrees by more than 5% or 500 kg, which is what
   keeps TEST_4 reporting 73358 instead of the bank's own 51578 against a

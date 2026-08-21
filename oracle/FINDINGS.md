@@ -435,11 +435,16 @@ both 3700, which isolates ASDA; TEST_4 has TODA 2500 against ASDA and TORA
 both 2220, which isolates TODA. Neither case alone is enough, and together
 they leave no ambiguity:
 
-| slot | TEST_1 bound | TEST_4 bound | family | matching codes |
-| ---- | ------------ | ------------ | ------ | -------------- |
-| 3, 18 | 4099.9 | 2219.9 | ASDA | 5, 6 |
-| 13, 14 | 3699.9 | 2499.9 | TODA | 2, 3 |
-| 4, 19 | 3699.9 | 2219.9 | TORA | 20, 21 |
+| slot | TEST_1 bound | TEST_4 bound | input slot | family | matching codes |
+| ---- | ------------ | ------------ | ---------- | ------ | -------------- |
+| 3, 18 | 4099.9 | 2219.9 | `RWYD(5)` | TODA | 2, 3 |
+| 13, 14 | 3699.9 | 2499.9 | `RWYD(4)` | ASDA | 5, 6 |
+| 4, 19 | 3699.9 | 2219.9 | `RWYD(3)` | TORA | 20, 21 |
+
+Each family maps to exactly one input slot, since no other slot carries that
+pair of values. The family names follow from the slots, which the reports label
+themselves — an earlier revision named the families first and had ASDA and TODA
+swapped.
 
 Each family holds two slots and the published list gives each exactly two
 codes, one all-engine and one engine-out, which is a good sign the reading is
@@ -447,24 +452,69 @@ right. Which slot of a pair is the engine-out one still needs the values.
 
 ## Which runway distance sits in which input slot
 
-The two fixtures above also settle the input side, because the bounds the
-original loads are the declared distances themselves. TEST_1's runway block
-gives `RWYD(3)` 3700, `RWYD(4)` 3700, `RWYD(5)` 4100; TEST_4's gives 2220,
-2500, 2220. Lining those up against the bounds leaves one assignment:
+The golden reports settle this without inference, because the XML fixtures
+label their own `CLIMIT` entries: 10, 11 and 12 are the take-off run, the
+take-off distance and the accelerate-stop distance associated with V1 min, and
+16, 17, 18 repeat them for V1 max.
+
+TEST_4 is the case that decides it, being the only fixture whose three declared
+distances differ and whose field limit binds. Its report puts the
+accelerate-stop distance at 2499.5745, and the only declared distance it can be
+sitting on is 2500, which is `RWYD(4)`. TEST_3 says the same thing
+independently: its traced accelerate-stop distance stops at 2219.900 and its
+`RWYD(4)` is 2220. TORA and TODA then follow, because a take-off distance
+available can never be shorter than the run available and TEST_1 declares 3700
+and 4100:
 
 | slot | TEST_1 | TEST_4 | what it is |
 | ---- | ------ | ------ | ---------- |
 | `RWYD(3)` | 3700 | 2220 | take-off run available |
-| `RWYD(4)` | 3700 | 2500 | take-off distance available |
-| `RWYD(5)` | 4100 | 2220 | accelerate-stop distance available |
+| `RWYD(4)` | 3700 | 2500 | accelerate-stop distance available |
+| `RWYD(5)` | 4100 | 2220 | take-off distance available |
 
-TEST_1 alone cannot tell `RWYD(3)` from `RWYD(4)`, and it was the only fixture
-with unequal distances until TEST_4 arrived, which is how the engine came to
-have the last two swapped.
+An earlier revision of this file had the last two the other way round. That
+reading came from naming the constraint-vector families first and reading the
+input slots off them, and the family names were themselves inferred. The
+reports label the quantities directly, so they win.
 
-The bounds sit a tenth of a metre under the declared value — 4099.9 for 4100,
-2499.9 for 2500 — in every case seen so far. Where that margin is applied is
-not yet known.
+The constraint bounds sit a tenth of a metre under the declared value — 4099.9
+for 4100, 2499.9 for 2500 — in every case seen so far. Where that margin is
+applied is not yet known.
+
+## The braking groups carry two sets of networks
+
+Group 17 in `xe214g02.pre` holds 286 networks where nearly every other group
+holds 143. So do groups 18, 19 and 20, and no others. The four are both
+accelerate-stop distances and both V1/VR limits — exactly the quantities that
+depend on how well the runway brakes. `xc211j01.pre` doubles the same four.
+
+They are two complete sets, and which one answers changes everything. Setting
+the selector against the values traced out of the original, at the weight each
+case reports:
+
+| case | `POPT(14)` | original, code 17 | first set | second set |
+| ---- | ---------- | ----------------- | --------- | ---------- |
+| TEST_1 | 0 | 2961.191 | 2961.192 | 5224.983 |
+| TEST_2 | 1 | 3185.752 | 2576.006 | 4624.592 |
+| TEST_3 | 5 | 2219.900 | 1409.306 | 2992.702 |
+| TEST_4 | 1 | 2495.345 | 1658.818 | 2481.741 |
+
+TEST_1 is reproduced by the first set to a millimetre and TEST_4 by the second
+to half a percent. Those two are settled.
+
+What is not settled is the rule. `POPT(14)` is the obvious candidate and it
+does not work: TEST_2 declares the same 1 as TEST_4 and needs the first set,
+which the end-to-end run confirms — forcing it onto the second set collapses
+its weight from 78727 to 54887 against a reported 81079. TEST_2 and TEST_3 land
+between the sets and match neither, and sweeping the packs and anti-ice inputs
+moves them by two percent, nowhere near enough to close the gap. `POPT(15)`
+separates TEST_2 from TEST_4, but the original ignores it entirely: sweeping it
+across 0, 5, 10 and 20 leaves every TEST_4 output unchanged to the last digit.
+
+`POPT(14)` itself behaves like a switch rather than a code. On TEST_4 only the
+value 1 produces a result at all; 0, 2, 3, 4, 5 and 6 all return the
+no-solution marker. On TEST_1 both 0 and 1 compute, and 1 lowers the field
+limit from 84828.891 to 83467.750.
 
 ## Pressure altitude: `qnhpat_`
 
@@ -533,16 +583,20 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
   settled — ASDA, TODA and TORA hold two slots each — but the bounds within a
   pair are identical, so separating them needs the values.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
-- Why TEST_4 still comes out 22% heavy on the field limit even with the
-  declared distances in their right slots. The golden report has the take-off
-  distance reaching 2499.57 against a TODA of 2500, so TODA binds; our bank
-  solve puts the same limit at 60799 kg against the original's 49739.8. The
-  case also differs in ways nothing has been traced against yet: `POPT(14)` is
-  1 rather than 0, the runway falls a full percent, and the wind is 15 kt on
-  the tail. Which of those the bank is meant to see, and through which input,
-  is the next thing to trace.
-- What `POPT(14)` selects. It is 0 in TEST_1 to TEST_3 and 1 in TEST_4, and
-  nothing in the bank query reflects it today.
+- What chooses between the two sets of networks in the braking groups. This is
+  now the largest single error: with the first set TEST_4's accelerate-stop
+  distance comes out 33% short, so the constraint that should bind never does
+  and the field limit lands 22% heavy. `POPT(14)` and `POPT(15)` are both ruled
+  out above. Reading it out of the original means finding where `perfne_`
+  picks a network for group 17 and what it consults.
+- Why TEST_2 and TEST_3 match neither set. Both sit between them, which no
+  input swept so far explains.
+- The heuristic gate. `preferNeuralWeight` hands a limit back to the fitted
+  fallback whenever the bank disagrees by more than 5% or 500 kg, which is what
+  keeps TEST_4 reporting 73358 instead of the bank's own 51578 against a
+  reported 49739.8. The gate cannot go until the bank path is right everywhere,
+  but it is worth remembering that the three original fixtures are accurate
+  partly because of it.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible
   marker, and the other was not observed with its state populated.

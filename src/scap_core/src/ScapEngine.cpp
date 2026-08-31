@@ -4,6 +4,7 @@
 #include "scap/AircraftDataIndex.h"
 #include "scap/Atmosphere.h"
 #include "scap/BrakeEnergySolver.h"
+#include "scap/LimitationSelector.h"
 #include "scap/PrecalcNetwork.h"
 #include "scap/WeightLimitSolver.h"
 #include "scap/ScapDataResolver.h"
@@ -775,6 +776,18 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         ? vmuSpeedKt
         : (v2 > 0.0 ? v2 - std::max(0.0, 6.0 - flapCode) * 1.4 : 0.0);
 
+    // The report prints codes, not constraint positions, so the positions the
+    // ranking works in have to go through the original's table. Which two
+    // positions bind is still guessed from the case rather than ranked: the
+    // aeroplane is on an obstacle in every fixture seen so far, and the runner
+    // up is accelerate-stop when there is more than one obstacle and brake
+    // energy otherwise.
+    const int firstConstraint = FirstObstacleConstraint;
+    const int secondConstraint =
+        blockValue(scapCase, "OBSD", 1, 0.0) > 1.0 ? 13 : 15;
+    const double firstCode = reportedLimitationCode(firstConstraint);
+    const double secondCode = reportedLimitationCode(secondConstraint);
+
     ScapResult result;
     result.type = CaseType::Takeoff;
     result.mainResults.push_back({"MAXIMUM TAKE-OFF WEIGHT", mtow, str::numberF(mtow, 3)});
@@ -783,14 +796,14 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     result.mainResults.push_back({"VR (IAS)", vr, vr > 0.0 ? str::numberF(vr, 3) : std::string()});
     result.mainResults.push_back({"MINIMUM  V1/VR", v1MinRatio, {}});
     result.mainResults.push_back({"MINIMUM V1 (IAS)", v1Min, {}});
-    result.mainResults.push_back({"FIRST LIMITATION CODE  (V1MIN)", 19.0, {}});
-    result.mainResults.push_back({"SECOND LIMITATION CODE (V1MIN)", blockValue(scapCase, "OBSD", 1, 0.0) > 1.0 ? 6.0 : 12.0, {}});
+    result.mainResults.push_back({"FIRST LIMITATION CODE  (V1MIN)", firstCode, {}});
+    result.mainResults.push_back({"SECOND LIMITATION CODE (V1MIN)", secondCode, {}});
     result.mainResults.push_back({"BRAKE ENERGY WEIGHT (V1MIN)", brakeEnergy.v1MinWeightKg, {}});
     result.mainResults.push_back({"WEIGHT LIMITED OBS (V1MIN)", obstacleWeight, {}});
     result.mainResults.push_back({"MAXIMUM  V1/VR", v1MaxRatio, {}});
     result.mainResults.push_back({"MAXIMUM V1 (IAS)", v1Max, {}});
-    result.mainResults.push_back({"FIRST LIMITATION CODE  (V1MAX)", 19.0, {}});
-    result.mainResults.push_back({"SECOND LIMITATION CODE (V1MAX)", blockValue(scapCase, "OBSD", 1, 0.0) > 1.0 ? 6.0 : 12.0, {}});
+    result.mainResults.push_back({"FIRST LIMITATION CODE  (V1MAX)", firstCode, {}});
+    result.mainResults.push_back({"SECOND LIMITATION CODE (V1MAX)", secondCode, {}});
     result.mainResults.push_back({"BRAKE ENERGY WEIGHT (V1MAX)", brakeEnergy.v1MaxWeightKg, {}});
     result.mainResults.push_back({"WEIGHT LIMITED OBS (V1MAX)", obstacleWeight, {}});
     result.mainResults.push_back({"BALANCED V1/VR", NotApplicableSentinel, {}});

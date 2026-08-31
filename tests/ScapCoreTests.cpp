@@ -1042,6 +1042,36 @@ TEST_CASE(ranksLimitationsTheWayMolitaDoes)
                       - std::fabs(seeded.margins.at(8) / 10.0)) < 1e-6);
 }
 
+TEST_CASE(translatesConstraintPositionsTheWayScaptaDoes)
+{
+    // Every pair below is a constraint molita_ left in ACTCON on a fixture set
+    // against the code that fixture's report prints, so the table is anchored
+    // at both ends rather than read off the binary alone.
+    QCOMPARE(scap::reportedLimitationCode(45), 19);  // TEST_1, first
+    QCOMPARE(scap::reportedLimitationCode(15), 12);  // TEST_1, second
+    QCOMPARE(scap::reportedLimitationCode(46), 19);  // TEST_2, first
+    QCOMPARE(scap::reportedLimitationCode(13), 6);   // TEST_2 and TEST_3, second
+
+    // Distinct constraints collapsing onto one printed code is the table's
+    // whole point, and it is why the printed code cannot be inverted.
+    QCOMPARE(scap::reportedLimitationCode(5), scap::reportedLimitationCode(6));
+    QCOMPARE(scap::reportedLimitationCode(7), scap::reportedLimitationCode(8));
+    QCOMPARE(scap::reportedLimitationCode(15), scap::reportedLimitationCode(16));
+
+    // The obstacle band has no fixed length: scapta_ tests the position against
+    // its lower edge instead of indexing a table that ends somewhere.
+    for (int constraint = scap::FirstObstacleConstraint;
+         constraint < scap::FirstObstacleConstraint + 40; ++constraint)
+        QCOMPARE(scap::reportedLimitationCode(constraint), 19);
+
+    // Positions the report never names come back zero, and nothing outside the
+    // vector resolves to a code at all.
+    QCOMPARE(scap::reportedLimitationCode(1), 0);
+    QCOMPARE(scap::reportedLimitationCode(10), 0);
+    QCOMPARE(scap::reportedLimitationCode(0), 0);
+    QCOMPARE(scap::reportedLimitationCode(-3), 0);
+}
+
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)
 {
     scap::BrakeEnergySolver solver;

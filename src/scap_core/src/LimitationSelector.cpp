@@ -79,4 +79,26 @@ LimitationLists selectLimitations(const std::vector<double> &relativeMargin,
     return lists;
 }
 
+int reportedLimitationCode(int constraint)
+{
+    // Read out of the block the original addresses through GOT slot 0x34c4 at
+    // offset 0x4e0, which is where scapta_ indexes it by constraint position.
+    // Position 0 is unused, as the vector is 1-based.
+    static const int printedCode[] = {
+        0,  0,  0,  2,  21, 10, 10, 13, 13, 30, 0,  14, 15, 6,
+        5,  12, 12, 9,  3,  20, 22, 23, 17, 18, 27, 16, 0,  0,
+        0,  99, 99, 31, 31, 31, 29, 32, 33, 34, 37, 35, 38, 36,
+        53, 52, 19,
+    };
+    constexpr int count = static_cast<int>(sizeof printedCode / sizeof *printedCode);
+
+    if (constraint < 1)
+        return 0;
+    if (constraint >= FirstObstacleConstraint)
+        return 19;
+    if (constraint >= count)
+        return 0;
+    return printedCode[constraint];
+}
+
 } // namespace scap

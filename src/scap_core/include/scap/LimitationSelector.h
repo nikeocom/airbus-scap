@@ -50,4 +50,21 @@ std::vector<double> relativeMargins(const double *margins,
 LimitationLists selectLimitations(const std::vector<double> &relativeMargin,
                                   int seedFromScan = 0);
 
+// The constraint vector's own positions are not the codes the report prints.
+// scapta_ passes each position through a lookup table before filing it, which
+// is why several distinct constraints share one printed code: the two field
+// length entries both print 10, the two brake energy entries both print 12,
+// and every obstacle prints 19. A position the table maps to zero is one the
+// report does not name at all, and 99 marks the two entries the code list
+// published with the aeroplane does not cover.
+//
+// constraint is a 1-based position in the vector. Positions at or beyond
+// FirstObstacleConstraint are the per-obstacle entries and all print 19.
+int reportedLimitationCode(int constraint);
+
+// Where the obstacle band starts. scapta_ tests against this to decide whether
+// to also file which obstacle it was, so it separates the fixed physical
+// constraints from the variable-length obstacle list.
+inline constexpr int FirstObstacleConstraint = 45;
+
 } // namespace scap

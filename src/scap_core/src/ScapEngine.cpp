@@ -80,9 +80,14 @@ double firstObstacleDistanceM(const ScapCase &scapCase)
 
 // Context for a bank query. The exe1ne_ trace shows OCTOPUS feeds the networks
 // the *achieved* iterates rather than the requested minimums: code 9 climbs
-// 1.13 -> 1.1755 as a TEST_1 solve converges, and code 29 carries the
-// second-segment gradient the bank itself produces at that weight (group 22,
-// 0.0259 at 84.8 t) instead of the requested V2/Vs margin.
+// 1.13 -> 1.1755 as a TEST_1 solve converges.
+//
+// Code 29 is filled below by evaluating the second-segment gradient group at
+// the same weight, which is a guess. The original holds its case-level inputs
+// in neuron_$INPREA and hands weight and the two ratios to perfne_ as
+// arguments, and code 29 is in neither, so where it comes from is unknown. It
+// does not reach the distance or gradient groups either way: groups 17 to 22
+// take only codes the case and the arguments account for.
 struct PrecalcQuery {
     double v2VsRatio = 0.0;             // <= 0 falls back to POPT(8)
     const PrecalcBank *bank = nullptr;  // enables the group-22 gradient input

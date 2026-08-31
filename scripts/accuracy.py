@@ -185,6 +185,7 @@ GATED = {
 
 
 def show_gate():
+    readiness = {}
     print(f"{'fixture / limit':<28} {'original':>11} {'bank':>11} "
           f"{'fallback':>11} {'reported':>11}  gate")
     for name, source, reference in fixtures():
@@ -216,12 +217,28 @@ def show_gate():
             if want is None or bank is None or chosen is None:
                 continue
             took = "bank" if abs(chosen - bank) < 1e-6 else "fallback"
+            if fallback is not None:
+                readiness.setdefault(limit, []).append(
+                    (name, abs(bank - want), abs(fallback - want)))
             # Only worth flagging when the discarded answer was the better one.
             if took == "fallback" and abs(bank - want) < abs(chosen - want):
                 took += "  <- bank was closer"
             print(f"  {limit:<26} {want:>11.1f} {bank:>11.1f} "
                   f"{(fallback if fallback is not None else float('nan')):>11.1f} "
                   f"{chosen:>11.1f}  {took}")
+
+    # A field can be ungated once the reverse-engineered bank is at least as
+    # close as the fitted fallback everywhere, which is a check rather than a
+    # judgement, so it is worth running rather than remembering.
+    print("\nready to ungate?")
+    for limit, rows in readiness.items():
+        losing = [(name, bank, fall) for name, bank, fall in rows if bank > fall]
+        if not losing:
+            print(f"  {limit:<8} yes — the bank is at least as close everywhere")
+            continue
+        worst = max(losing, key=lambda r: r[1] - r[2])
+        print(f"  {limit:<8} no — behind on {len(losing)} of {len(rows)}, "
+              f"worst {worst[0]} by {worst[1] - worst[2]:.0f} kg")
 
 
 def main():

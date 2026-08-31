@@ -330,11 +330,9 @@ through 106, striding four words per record. Reading `resuta_` back as
 integers at report time shows 45 and 15 sitting in those fields on TEST_1 —
 the internal slots, not the printed codes.
 
-So the translation happens last, inside `runscap_`, which is the only routine
-that addresses the report label block and which writes each line with its own
-`for_write_seq_fmt` call. That routine is 10241 instructions of unrolled
-Fortran output, and the individual write for the limitation code line has not
-been located yet.
+The translation does not happen in `runscap_`, which only prints what it is
+handed. It happens in `scapta_`, and it is a lookup table. That is worked
+through in full below.
 
 ### The published code list
 
@@ -397,17 +395,136 @@ third value in the obstacle family after 45 and 46. Its traced weight is
 executable; the printed codes agree exactly, so the half-kilogram is a
 platform difference and not the tracer, which stays transparent.
 
-The translation is not a lookup. Searching the whole binary for an array of
-bytes, shorts or words carrying these values at these positions, both zero-
-and one-based, finds nothing, so the codes are computed in instructions rather
-than read from a table. `LISCON` is not it either: it contains neither 45 nor
-46, and neither the value at a slot's position nor a slot's position in the
-list reproduces the map.
+It is a lookup after all, and the reason searching the binary for it failed is
+that the table is not in the binary: it is loaded with the aeroplane's data
+and lives on the heap. The next section reads it out. With the table in hand
+the retraction above can be settled — the pairing 13 → 6 was right, and the
+objection to it was wrong, because slot 13 is not the slot the code names.
+Several constraints share one printed code, so the printed code cannot be
+inverted back to a slot, which is what the objection tried to do.
 
 One correction to an earlier note here: `colita_` holding 45 is not evidence
 that the slot `dwcata_` chose reaches the report. `ouprta_` fills that block
 itself, with a loop that starts at slot 44 and scans upward for a maximum, so
 45 is simply where that scan begins.
+
+## The report record, and where its fields are named
+
+`runscap_` prints from copies on its own stack, so the record it prints from
+cannot be found by looking at the printing. It can be found by its contents.
+Scanning the writable mappings for three numbers the report shows on TEST_1 —
+84828.891, 85437.141, 78755.367 — turns up a heap block whose contents match
+the report's numeric dump element for element. The library reaches that block
+through the GOT slot at `ebx+0x3310`.
+
+Nothing in the block is in `.bss`, which is why earlier scans of the link-time
+data found nothing: every COMMON block here is reached through a pointer in a
+GOT slot and allocated at run time.
+
+The block's fields are named by the library itself. Nine exported getters read
+it, each copying two hundred REALs out of a fixed offset, and each named for
+what it copies:
+
+| offset | array | 200 REALs each |
+| ------ | ----- | -------------- |
+| 0x0000 | `get_clim_`    | the CLIMIT table |
+| 0x0320 | `get_rwys_`    | the per-runway results |
+| 0x0640 | `get_firs_`    | first segment |
+| 0x0960 | `get_secs_`    | second segment |
+| 0x0c80 | `get_accs_`    | acceleration segment |
+| 0x0fa0 | `get_fins_`    | final segment |
+| 0x12c0 | `get_obsl_`    | obstacles |
+| 0x1c20 | `get_aeclmb_`  | all-engine climb |
+| 0x1f40 | `get_aeflph_`  | all-engine flight phase |
+
+The two arrays at 0x15e0 and 0x1900 have no getter, so they are internal.
+
+The reported weights sit in `RWYS`, and the numeric dump in the `.OUT` is that
+array printed five to a line, so the dump indexes the array directly:
+
+| `RWYS` | TEST_1 | report line |
+| ------ | ------ | ----------- |
+| 1  | 78755.367 | maximum take-off weight |
+| 2  | 78755.367 | brake energy weight (V1MIN) |
+| 4  | 111.646   | minimum V1 |
+| 5  | 90000     | structural maximum |
+| 6  | 84828.891 | field length limited weight |
+| 8  | 155.323   | V2 |
+| 9  | 19        | first limitation code |
+| 10 | 153.377   | speed limited by VMU |
+
+Recover the layout with:
+
+```bash
+SCAP_REPORT_FIND="84828.891" SCAP_REPORT_AROUND=34 \
+SCAP_REPORT_FILE=... LD_PRELOAD=.../trace_report32.so ...
+```
+
+## Slot to printed code: `scapta_` and its table
+
+`caclsa_` is what fills the limitation code fields, and it does not compute
+them. It calls `gelcta_(kind, out)` and converts the two integers it gets back
+with `fildl`, storing them into `RWYS(9)` and into the arrays at 0x1920 and
+0x192c. `kind` is 1 to 4, one per reported V1 case, and the four literals
+`caclsa_` passes are 1, 2, 3 and 4.
+
+`gelcta_` is 46 instructions and reads only. It indexes the block behind
+`ebx+0x3144` at `0x1e8 + 4*kind + 16 + 0x10*(j-1)` for `j` = 1 to 5, so the
+first code lives at `0x1f8 + 4*kind` and the second at `0x208 + 4*kind`. The
+codes are already in printed form by then.
+
+`scapta_` is what puts them there, and it is where the translation is:
+
+```
+esi = LIM[0x1ac + 4*kind - 4]     ; the constraint position molita_ chose
+if esi == 0: skip
+edi = TABLE[0x4e0 + 4*esi]        ; TABLE is the block behind ebx+0x34c4
+if edi == 0: skip
+LIM[0x1f8 + 4*kind] = edi         ; the printed first limitation code
+```
+
+The second code goes through the same table from `0x1ac + 0xc + 4*kind`.
+
+So the map is a table indexed by constraint position, one-based. Read out of a
+TEST_1 run:
+
+| slot | code | slot | code | slot | code | slot | code |
+| ---- | ---- | ---- | ---- | ---- | ---- | ---- | ---- |
+| 1  | –  | 12 | 15 | 23 | 18 | 34 | 29 |
+| 2  | –  | 13 | 6  | 24 | 27 | 35 | 32 |
+| 3  | 2  | 14 | 5  | 25 | 16 | 36 | 33 |
+| 4  | 21 | 15 | 12 | 26 | –  | 37 | 34 |
+| 5  | 10 | 16 | 12 | 27 | –  | 38 | 37 |
+| 6  | 10 | 17 | 9  | 28 | –  | 39 | 35 |
+| 7  | 13 | 18 | 3  | 29 | 99 | 40 | 38 |
+| 8  | 13 | 19 | 20 | 30 | 99 | 41 | 36 |
+| 9  | 30 | 20 | 22 | 31 | 31 | 42 | 53 |
+| 10 | –  | 21 | 23 | 32 | 31 | 43 | 52 |
+| 11 | 14 | 22 | 17 | 33 | 31 | 44 | 19 |
+
+Everything from 45 upward is 19, with no end: the obstacle list is variable
+length, and `scapta_` tests `esi >= 45` rather than indexing something finite.
+When that test passes it also files which obstacle it was, from a second table
+behind `ebx+0x2f98`, which is why the report can name the obstacle.
+
+The four pairs that were already known from traces all check out: 45 → 19 and
+15 → 12 on TEST_1, 46 → 19 on TEST_2, 13 → 6 on TEST_2 and TEST_3. The dashes
+are slots the report never names, and 99 marks the two slots the published
+code list does not cover.
+
+Note that the map is many-to-one: the two field length slots both print 10,
+the two brake energy slots both print 12, and the whole obstacle band prints
+19. A printed code therefore cannot be turned back into a slot, which is what
+made the earlier attempt to read the map backwards go wrong.
+
+Read the table again with:
+
+```bash
+SCAP_REPORT_GOT="0x34c4:0x4e0:80" \
+SCAP_REPORT_FILE=... LD_PRELOAD=.../trace_report32.so ...
+```
+
+Ported as `scap::reportedLimitationCode` in `LimitationSelector`.
 
 ## What the 45 constraint slots hold
 
@@ -628,6 +745,216 @@ holds the evaluation at `+0x356`, the sensitivity at `+0x67a` and the step at
 the FSG solve under `fistta_`, the obstacle solve at `siopta_+0xaa9` and the
 V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 
+## The fixtures were produced by a different build than the library
+
+The `.OUT` files under `DLL test/` were written on Windows — their own footer
+prints `C:\SCAP\SCAP-WIN-DLL\Data\` as the data directory. The library being
+read here is the Linux `.so`, and the two builds do not agree to the last
+digit. Running each case through the untraced Linux library and comparing the
+named quantities against the shipped `.OUT`:
+
+| case | field | Windows | Linux | relative |
+| ---- | ----- | ------- | ----- | -------- |
+| TEST_1 | MAXIMUM TAKE-OFF WEIGHT | 78755.359 | 78755.367 | 1.0e-07 |
+| TEST_1 | FIELD LENGTH LIMITED WEIGHT | 84828.906 | 84828.891 | 1.8e-07 |
+| TEST_1 | WEIGHT LIMITED BY SSG | 85437.109 | 85437.141 | 3.8e-07 |
+| TEST_2 | FIELD LENGTH LIMITED WEIGHT | 81079.781 | 81080.406 | 7.7e-06 |
+| TEST_3 | MAXIMUM TAKE-OFF WEIGHT | 76566.539 | 76566.555 | 2.1e-07 |
+
+Most fields sit around 2e-7, one ulp of a `REAL*4`; the worst, TEST_2's field
+length limited weight, is 7.7e-06, or 0.6 kg. Nothing about the algorithm
+differs — the same routines run in the same order — so this is compiler and
+libm drift between the two builds.
+
+Two things follow. Chasing the shipped `.OUT` below about 1e-05 relative is
+chasing build noise rather than the algorithm, so that is the floor a port
+should be judged against. And several figures that looked like near misses are
+exact once compared against the right binary: `WEIGHT LIMITED BY SSG` is
+precisely what `srwepe_` leaves in slot 2, and `WEIGHT LIMITED BY FSG` is
+precisely the last trial of the `wflita_` solve.
+
+Re-check:
+
+```bash
+docker run --rm --platform linux/386 -v "$PWD":/work scap-trace:i386 sh -c \
+  'cd /work/oracle/run && /work/oracle/harness32 \
+     /work/SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so SCAP.IN'
+```
+
+## `exnemo_` is the dispatcher, and `getppe_` names the phase
+
+`exnemo_(flag, code)` is the single entry `model_` uses to compute any
+performance quantity, and it dispatches two different ways. When bit 0 of the
+first argument is set it switches on the second argument over codes 1..0x17,
+0x1c, 0x1d, 0x30 and 0x38. When it is clear — which is the case for all 165
+calls in a TEST_1 run — it calls `getppe_` for a phase code and switches on
+that instead, at `exnemo_+0x135`. Each arm is a two-instruction thunk, so the
+table reads straight out of the disassembly:
+
+| code | routine | quantity |
+| --- | --- | --- |
+| 1 | `ntodmo_` | take-off distance |
+| 2 | `ntormo_` | take-off run |
+| 3 | `nasdmo_` | accelerate-stop distance |
+| 4 | `nfsgmo_` | first segment gradient |
+| 5 | `nssgmo_` | second segment gradient |
+| 6 | `nctomo_` | continued take-off |
+| 7 | `nftomo_` | final take-off |
+| 8 | `nacgmo_` | approach climb gradient |
+| 9 | `nlcgmo_` | landing climb gradient |
+| 10 | `nldmo_` | landing distance |
+| 11 | `naldmo_` | approach landing distance |
+| 12 | `ntofmo_` | take-off flight path |
+| 14 | `nstsmo_` | — |
+| 15 | `naelmo_` | — |
+| 16 | `ntotmo_` | brake energy, through `ftd1mo_` |
+| 17 | `nv2dmo_` | V2 determination |
+
+There is no arm for 13. `intomo_` is called by nine of these routines and by
+`exnemo_` itself, so it is a shared helper rather than the maximum take-off
+weight solver an earlier entry here took it for.
+
+Re-check:
+
+```bash
+python3 scripts/gen_tracer.py --symbols exnemo_ nasdmo_ nctomo_ nfsgmo_ \
+    nssgmo_ nftomo_ ntotmo_ intomo_ cwenmo_ --out oracle/trace_gen.c
+ARGS=2 oracle/trace_case.sh limits_T1 "DLL test/TEST_1.IN"
+```
+
+## `nfsgmo_` read end to end
+
+At 144 instructions this is the smallest of the phase routines and it shows the
+shape they all share. It calls `intomo_`, asks `geoppe_` for an option, and
+unless `gifsne_` reports the gradient already known it evaluates the bank twice
+and takes a correction step:
+
+    perfne_(6,  W, V1/VR, V2/VS, 0, 0, &P[4])
+    perfne_(61, W, V1/VR, V2/VS, 0, 0, &t)
+    P[8] += (t - P[4]) / P[0]
+
+with `P` the block behind GOT slot `0x352c` and `W` the weight behind slot
+`0x2e9c`. Every literal is an integer read from the data segment beside the
+call, at `GOT - 0x10948` and `GOT - 0x10954`, with `GOT = 0x6DC120`. It then
+computes the limit weight and files it:
+
+    cwenmo_(21, &w, -1)
+    srwepe_(1, w)
+
+`srwepe_(slot, weight)` is a small store read back by `grwepe_`, and a whole
+TEST_1 run writes only two slots: slot 1 from `nfsgmo_` and slot 2 from
+`nssgmo_`. Slot 2 ends the run holding 85437.141, which is exactly the reported
+`WEIGHT LIMITED BY SSG`. Slot 1 ends holding 86163.828, which is not the
+reported first-segment weight but the upper bracket the `wflita_` solve is
+given — consistent with the bracket recorded further up this file.
+
+## Where the report is written from
+
+`runscap_` prints the report. Every line is one Fortran formatted write, and
+the items reach the runtime through `for_write_seq_fmt_xmit`, whose third
+argument points at the value. Preloading that symbol logs the printed values in
+order, and the sequence lines up with the `.OUT` line for line: item 4 is
+`MAXIMUM TAKE-OFF WEIGHT`, item 5 the V2/VS ratio, and so on through the 4830
+items a run prints.
+
+The pointers are stack addresses inside `runscap_`, which reads them at fixed
+offsets from one record — `0xdc` for the maximum take-off weight, `0x1d8` for
+the line above it — so the report is a copy made before printing rather than a
+direct read of the computing routines' state.
+
+The tool is `oracle/trace_report.c`; its output is identical to an untraced
+run, so it is transparent:
+
+```bash
+gcc -shared -fPIC -O1 -o oracle/trace_report32.so oracle/trace_report.c -ldl
+SCAP_REPORT_FILE=report.log LD_PRELOAD=./oracle/trace_report32.so \
+  ./oracle/harness32 .../scap_octopus_linux.so SCAP.IN
+```
+
+## One `siopta_` run per reported weight
+
+`takopt_` runs `siopta_(1, mode)` several times, and each run ends by filing a
+single weight through `fistta_`, called from `siopta_+0x8f3`. Tracing both
+across the three cases gives the same shape every time:
+
+| run | mode | TEST_1 | TEST_2 | TEST_3 |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | 78755.367 | 74857.69 | 80418.43 |
+| 2 | 1 | — | 74012.461 | 76566.555 |
+| 3 | 2 | 84828.891 | 81080.406 | 79127.719 |
+| 4 | 2 | 78755.367 | 74012.469 | 76566.555 |
+
+The last run at mode 1 is the reported `MAXIMUM TAKE-OFF WEIGHT` and the first
+at mode 2 is the reported `FIELD LENGTH LIMITED WEIGHT`, in all three cases and
+against the Linux build to the last digit. TEST_1 needs one run fewer because
+its first pass already lands on the answer.
+
+Inside a run the value is formed by `balota_`, not by `fistta_`: `siopta_` hands
+the same cell to `balota_`, then to `maseta_`, then to `fistta_`, and the cell
+reads 78755.367 before the mode-2 `balota_` and 84828.891 after it. `maseta_`
+only probes it, re-entering at a +10 kg offset and leaving the original value in
+place.
+
+`fistta_`'s first argument is not the destination. It is 13 for most filings but
+30 on TEST_1's field length run and 46 on TEST_2's first run, so it carries what
+limited that particular solve, in the library's internal numbering rather than
+the printed one — 45 and 46 are outside the published code list, which stops at
+30. An earlier reading of this file took code 30 for a field identifier on the
+strength of TEST_1 alone; TEST_2 and TEST_3 file their field length weights
+under 13 and disprove it.
+
+Re-check:
+
+```bash
+python3 scripts/gen_tracer.py --symbols siopta_ fistta_ balota_ \
+    --out oracle/trace_gen.c
+ARGS=2 oracle/trace_case.sh siop_T1 "DLL test/TEST_1.IN"
+grep -E '^siopta_|^fistta_' oracle/run/traces/siop_T1.trace
+```
+
+## `balota_` marches the weight up in fixed steps
+
+`balota_` is the step that produces both weights above, and it is not a root
+solver. It is handed eleven arguments; the first four are readable from the two
+call sites at `siopta_+0x689` and `siopta_+0x748`:
+
+    balota_(mode, step, tolerance, target, ...)
+
+`mode` is the literal `siopta_` writes into `0xd8(%esp)` right before the call —
+1, 5 and 4 at the three sites. `tolerance` is one of two literals, 0.025 or
+0.05, chosen by whether the index in `0x98(%esp)` is below 44; the mode-4 site
+also halves the step. `target` is 45 on the first run and 999 afterwards.
+
+Traced on TEST_1, the mode-2 run walks upward from the previous answer in exact
+`step` increments, evaluating through `tocata_` and taking a sensitivity through
+`casnta_` at each stop, then closes in:
+
+    78755.37  ->  81935.37  ->  85115.37        step 3180.00 twice
+    84858.12  (ficota_ ->  0)                   feasible
+    84821.16  (ficota_ -> -9999916.11)          not feasible
+    84828.52  ->  84828.89                      the reported answer
+
+TEST_3 shows the same march from a different start: 63497.78, 66677.74,
+69858.12, 73038.12, then a shortened step to 76184.39 and the answer 76566.55.
+
+The step is not a constant of the case. `insita_`, the first thing `siopta_`
+calls, computes it at `insita_+0x3a2` as
+
+    step = (W[1] - W[0]) * 0.06
+
+with `W` the block behind GOT slot `0x3124` and 0.06 the literal at
+`GOT - 0x33fc`. For this aeroplane the weight range is 37000 to 90000, so the
+step is 53000 * 0.06 = 3180 — which is why every fixture shows 3180, since all
+four use the same aircraft data. Nothing here distinguishes a range-derived step
+from a fixed one by observation alone; the disassembly is what settles it.
+
+`ficota_` is the feasibility test the march stops on. It is a 374-instruction
+leaf taking `(a, flag, mode, arr1, arr2, x)`, and it scans `N + 1` entries of
+two constraint arrays, `N` coming from offset `0x1c` of the block behind GOT
+slot `0x3378`. Its literal pool is only the markers: 1e10 and -1e10, 1e-10 and
+-1e-10, and zero. The 1e10 confirms the infeasible marker recorded further up;
+the -9999916.11 seen above is a computed margin, not a marker.
+
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
@@ -663,11 +990,19 @@ V2/VS search at `insita_+0xf50` — are reporting, not part of finding it.
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible
   marker, and the other was not observed with its state populated.
-- Where `FIELD LENGTH LIMITED WEIGHT` is produced. It reaches the obstacle
-  solve as a bracket endpoint, so it exists before that, but the stage that
-  computes it has not been identified.
-- The remaining `calcta_` entries, and whether its index really is the
-  limitation code printed in the report. Index 18 holding TODA fits the code
-  19 that TEST_1 and TEST_2 both print, but TEST_2's second code, 6, points at
-  the tyre-speed entry while the report shows tyre speed as non-limiting, so
-  the mapping is not established.
+- What `balota_` does. It is now known to be the step that produces both the
+  maximum take-off weight and the field length limited weight, depending on the
+  mode `siopta_` runs under, but its body has not been read.
+- What separates the two mode-2 runs of `siopta_`, one of which reports the
+  field length limited weight and the other the maximum take-off weight. The
+  first three arguments are identical in both.
+- The remaining `calcta_` entries. Its index is not the printed limitation
+  code — `scapta_`'s table is — so the two questions are now separate, and only
+  the meaning of the entries themselves is left.
+- Which constraint actually binds. The table that turns a constraint into a
+  printed code is settled, but the engine still guesses which two constraints
+  to feed it rather than ranking them, because the margin vector it would rank
+  is not assembled there yet.
+- What the arrays at 0x15e0 and 0x1900 in the report record hold. They are the
+  two with no exported getter, and `caclsa_` writes several fields into 0x1900
+  right beside the limitation codes.

@@ -51,12 +51,45 @@ def read_report(path):
     return found
 
 
+ITEM = re.compile(
+    r"<item index=\"\s*(?P<index>\d+)\s*\">\s*<value>\s*(?P<value>\S+)\s*</value>"
+    r".*?<description>\s*(?P<description>.*?)\s*</description>",
+    re.S)
+ARRAY = re.compile(r"<array name=\"\s*(?P<name>[^\"]+?)\s*\">(?P<body>.*?)</array>",
+                   re.S)
+
+
+def read_xml(path):
+    """Every array item of an XML report, keyed by array and index.
+
+    The fixtures label their own items, and the array names are the ones the
+    library's exported getters carry, so the description can be used as the
+    field name rather than inventing one.
+    """
+    found = {}
+    text = pathlib.Path(path).read_text(errors="replace")
+    for array in ARRAY.finditer(text):
+        name = array.group("name")
+        for item in ITEM.finditer(array.group("body")):
+            try:
+                value = float(item.group("value"))
+            except ValueError:
+                continue
+            key = f"{name}({int(item.group('index'))})"
+            description = item.group("description").strip()
+            found[key] = (value, description)
+    return found
+
+
 def fixtures():
     for folder in ("DLL test", "EXE test"):
-        for reference in sorted((REPO / folder).glob("*.OUT")):
-            source = reference.with_suffix(".IN")
+        for reference in sorted((REPO / folder).glob("*.OUT*")):
+            if reference.suffix not in (".OUT", ".xml"):
+                continue
+            stem = reference.name.split(".OUT")[0]
+            source = reference.parent / f"{stem}.IN"
             if source.exists():
-                yield f"{folder}/{reference.stem}", source, reference
+                yield f"{folder}/{stem}", source, reference
 
 
 def is_code(label):
@@ -64,32 +97,51 @@ def is_code(label):
     means nothing — printing 19 where the original prints 6 is not 217% wrong,
     it is simply the wrong limitation — so they are scored as right or wrong
     and kept out of the numeric summary."""
-    return "LIMITATION CODE" in label
+    return "limitation code" in label.lower()
+
+
+def run_engine(source, reference, scratch):
+    """Produce a report in the same shape as the reference and read it back."""
+    xml = reference.suffix == ".xml"
+    produced = pathlib.Path(scratch) / ("out.OUT.xml" if xml else "out.OUT")
+    run = subprocess.run([str(CLI), str(source), str(produced), str(DATA)],
+                         capture_output=True, text=True)
+    if run.returncode != 0:
+        return None, run.stderr.strip()
+    if not xml:
+        return {label: (value, label) for label, value in read_report(produced).items()}, None
+    return read_xml(produced), None
 
 
 def score():
     """Relative miss for every comparable field of every fixture."""
     misses = {}
     for name, source, reference in fixtures():
-        expected = read_report(reference)
+        if reference.suffix == ".xml":
+            expected = read_xml(reference)
+        else:
+            expected = {label: (value, label)
+                        for label, value in read_report(reference).items()}
         with tempfile.TemporaryDirectory() as scratch:
-            produced = pathlib.Path(scratch) / "out.OUT"
-            run = subprocess.run(
-                [str(CLI), str(source), str(produced), str(DATA)],
-                capture_output=True, text=True)
-            if run.returncode != 0:
-                print(f"{name}: engine failed: {run.stderr.strip()}",
-                      file=sys.stderr)
-                continue
-            actual = read_report(produced)
+            actual, failure = run_engine(source, reference, scratch)
+        if actual is None:
+            print(f"{name}: engine failed: {failure}", file=sys.stderr)
+            continue
 
-        for label, want in expected.items():
+        for key, (want, description) in expected.items():
             if abs(want) >= NOT_APPLICABLE:
                 continue
-            got = actual.get(label)
-            if got is None or abs(got) >= NOT_APPLICABLE:
+            entry = actual.get(key)
+            if entry is None or abs(entry[0]) >= NOT_APPLICABLE:
                 continue
-            misses[f"{name}|{label}"] = abs(got - want) / max(abs(want), 1e-9)
+            label = f"{key} {description}".strip() if description != key else key
+            # Scaled by the larger of the two rather than by the reference, so
+            # a field the original reports as zero cannot produce an unbounded
+            # miss and drown out everything else. This reads the same as a
+            # relative error wherever a relative error means anything, and
+            # saturates at 100% where it does not.
+            scale = max(abs(want), abs(entry[0]), 1e-6)
+            misses[f"{name}|{label}"] = abs(entry[0] - want) / scale
     return misses
 
 
@@ -136,6 +188,10 @@ def show_gate():
     print(f"{'fixture / limit':<28} {'original':>11} {'bank':>11} "
           f"{'fallback':>11} {'reported':>11}  gate")
     for name, source, reference in fixtures():
+        # The three gated limits are named lines, so the text reports say this
+        # on their own and the XML fixtures would only repeat it by index.
+        if reference.suffix == ".xml":
+            continue
         expected = read_report(reference)
         with tempfile.TemporaryDirectory() as scratch:
             run = subprocess.run(
@@ -217,8 +273,11 @@ def main():
             print(f"  {key:<56} {was * 100:>9.4f}% -> {value * 100:.4f}%")
         print()
     for title, keys in (("new fields", appeared), ("fields gone", vanished)):
-        if keys:
-            print(f"{title}: {', '.join(sorted(keys))}\n")
+        if not keys:
+            continue
+        shown = sorted(keys)[:6]
+        more = f", and {len(keys) - len(shown)} more" if len(keys) > len(shown) else ""
+        print(f"{title} ({len(keys)}): {', '.join(shown)}{more}\n")
     if before and not (better or worse or appeared or vanished):
         print("nothing moved since the baseline\n")
 

@@ -685,9 +685,44 @@ accelerate-stop distance everywhere:
 This retires the entry that said TEST_2 and TEST_3 matched neither answer. They
 were being asked at the wrong weight and speed ratios and out of the wrong part
 of the bank at once. The dry case is exact because it is the block network
-alone; the rest carry the refinement, and what is left over there is the one
-input the bank is not handed — the climb gradient, which the caller supplies and
-which is still estimated here.
+alone; the rest carry the refinement.
+
+What is left over on the refined rows is not a missing input, which is what
+this entry used to claim. The case-level inputs live in `neuron_$INPREA`,
+indexed by the same variable codes the bank asks for, and the weight and the
+two speed ratios arrive as `perfne_` arguments. Between them every code groups
+17 to 22 take is accounted for:
+
+| group | codes |
+| ----- | ----- |
+| 17–20 | 8, 9, 7 as arguments; 2, 3, 4, 5, 6, 14, 16 from `INPREA` |
+| 21    | 9, 7 as arguments; 2, 3, 4, 6, 14, 16 from `INPREA` |
+| 22    | 9, 7 as arguments; 2, 3, 4, 14, 16 from `INPREA` |
+
+So the residual on the refined runways is in the refinement cascade, not in
+what the bank is handed. Check it with `tools/probe_input_codes`.
+
+Two things fall out of the table. The first segment gradient group takes no
+wind, and the second segment gradient group takes neither wind nor slope, so a
+weight limited by either gradient genuinely does not move when the wind
+changes — a non-reaction that had been read as a defect. The second is that
+code 29 exists but reaches only groups 12, 14, 15, 30, 42 and 43, and is in
+neither `INPREA` nor the argument list, so it is still unaccounted for; the
+engine estimates it and that estimate touches nothing the fixtures report.
+
+`INPREA` on TEST_1, which also confirms the engine's own code mapping:
+
+| code | value | what |
+| ---- | ----- | ---- |
+| 2 | 2 | configuration |
+| 3 | 0.919921875 | ISA deviation |
+| 4 | 141.525925 | pressure altitude in metres, exactly `qnhpat_`'s answer |
+| 5 | 1.02888894 | wind in m/s, the 2 kt headwind negated |
+| 6 | -0.000299999985 | slope, `RWYD(6)` over 100 |
+| 14, 16 | 1, 2 | anti-ice and packs |
+
+Codes 7, 8 and 9 are zero there, being the arguments. The array does not
+change once a run starts.
 
 ## Pressure altitude: `qnhpat_`
 
@@ -969,9 +1004,14 @@ the -9999916.11 seen above is a computed margin, not a marker.
 - Which quantity refinement key 19 names. What it selects is pinned from both
   sides, but the name would say whether the runway is the only thing that ever
   turns it on.
-- The climb-gradient input. It is the one bank input the caller supplies rather
-  than the case, and it is still estimated here. It is what the last half
-  percent on the refined runways is made of.
+- Where code 29 comes from. It is in neither `INPREA` nor `perfne_`'s
+  arguments, and it reaches only groups 12, 14, 15, 30, 42 and 43. It is not
+  what the last half percent on the refined runways is made of — that claim is
+  withdrawn, since groups 17 to 22 take no input the case and the arguments do
+  not already account for.
+- What the last half percent on the refined runways is then. It has to be in
+  the refinement cascade itself, which is now the only part of those groups'
+  evaluation not pinned from both ends.
 - Which runway states map to condition codes 3 and 5. States 2 and 3 abort on
   TEST_4 before a network is reached, so only the pattern either side of them
   is evidence.

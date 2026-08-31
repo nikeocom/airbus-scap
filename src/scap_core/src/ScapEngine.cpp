@@ -564,16 +564,22 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         const double neuralFsgWeight = solvePrecalcWeightLimit(
             *precalcBank, scapCase, {21}, kRequiredFirstSegmentGradient, 37000.0,
             bankUpperWeightKg, precalcQuery);
+        debugWeight("fsg, neural", neuralFsgWeight);
+        debugWeight("fsg, heuristic", heuristicFsgWeight);
         fsgWeight = preferNeuralWeight(
             neuralFsgWeight, heuristicFsgWeight, kGradientRelativeTolerance,
             kGradientAbsoluteToleranceKg);
+        debugWeight("fsg, chosen", fsgWeight);
 
         const double neuralSsgWeight = solvePrecalcWeightLimit(
             *precalcBank, scapCase, {22}, kRequiredSecondSegmentGradient, 37000.0,
             bankUpperWeightKg, precalcQuery);
+        debugWeight("ssg, neural", neuralSsgWeight);
+        debugWeight("ssg, heuristic", heuristicSsgWeight);
         ssgWeight = preferNeuralWeight(
             neuralSsgWeight, heuristicSsgWeight, kGradientRelativeTolerance,
             kGradientAbsoluteToleranceKg);
+        debugWeight("ssg, chosen", ssgWeight);
 
         fieldWeight = std::clamp(fieldWeight, 0.0, bankUpperWeightKg);
         fsgWeight = std::clamp(fsgWeight, 0.0, bankUpperWeightKg);

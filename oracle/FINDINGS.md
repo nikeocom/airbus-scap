@@ -1083,6 +1083,42 @@ the same number. Answering it needs a traced run of EXE TEST_1, whose deck the
 harness does not currently digest — it is 16 kB against the 2.5 kB of the decks
 under `DLL test`, and the run produces an empty `.OUT`.
 
+### The printed ratio is the accelerate-stop ceiling, computed rather than fitted
+
+Reading the band as a band makes its upper edge computable from the bank we
+already have: the ratio at which the accelerate-stop distance reaches the
+declared ASDA. Bisecting our own group 17 over the deck's window at TEST_4's
+reported weight gives
+
+    ceiling 0.96664   against a printed 0.96894759
+
+which is 0.24% out, and our group 17 is itself 0.63% high at that point, so the
+two disagreements are the same disagreement. On DLL TEST_1 the ceiling saturates
+at 1.00000 and the report prints 1.0000000. Neither number is fitted; both come
+out of the bank.
+
+This wants one correction to how such a check is run. Evaluating TEST_4 against
+a group's default block understates its distances by a third — the
+accelerate-stop distance comes out 1658 against a traced 2499 — because
+`POPT(14)` is 1 there and the condition block has to be selected. With the block
+the same evaluation lands at 2295 against 2281. The engine's own solver already
+passes the block; it is only the scratch probes that had to be corrected.
+
+What this does not settle is which point on the curve is the answer. The
+accelerate-stop equation ties weight and ratio together but does not pin either:
+alternating a weight solve against a ratio solve is a trivial fixed point,
+because both sides solve the same equation, and it returns whatever it was
+started from. So a second constraint chooses the point, and the traced margins
+name it — slot 17, which translates to printed code 9, `Vmcg < Vef`, and whose
+margin at the converged point is -0.005. The bank carries no such group, and the
+`.tod` aero tables carry `FPVMCA` for the airborne minimum control speed but
+nothing for the ground one.
+
+Nor is it a fixed speed. Taking each fixture's printed VR times its printed
+ratio gives 155.3, 146.4, 119.9 and 109.9 kt, which tracks VR rather than
+sitting at a floor. So the missing piece is a Vmcg that varies with the case,
+and finding where the original gets it is the next thing worth doing.
+
 ### The limitation codes check out end to end against live margins
 
 The slot-to-printed-code table recovered earlier from `scapta_` had only been

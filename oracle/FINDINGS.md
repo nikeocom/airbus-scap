@@ -873,6 +873,45 @@ The index that `dk1ta_` returns is tested against 29 right after the call, and
 a match jumps far out of the main path, so constraint 29 is handled specially
 rather than stepped against like the others.
 
+### Where the derivatives come from: `casnta_` runs finite differences
+
+The derivatives `dk1ta_` divides by are not analytic. `casnta_` produces them by
+perturbing a speed, re-running the whole take-off computation, and differencing
+the result.
+
+Its thirteen arguments start with three logicals that each select an output
+array to clear, which is what the unrolled zero-fill at the top does, over the
+same constraint count `dk1ta_` uses, `block[0x1c]` behind GOT slot 0x3378. The
+eighth argument is the constraint record, and the first thing `casnta_` does
+with it is form `|rec[3] - rec[18]|` and compare it against 100.0, keeping the
+verdict as a logical — the same pair of elements `ouprta_` builds its step
+limit from. The thirteenth argument is cleared to zero on entry and is written
+`.TRUE.` on failure.
+
+The body is five blocks of the same three steps:
+
+    svripe_(&delta)    perturb
+    latata_(...)       re-run the case
+    getata_(...)       collect
+
+`svripe_` is a fifteen-instruction setter. `latata_` and `getata_` are called
+from nowhere else in the library, which is what one would expect of a private
+evaluate-and-collect pair. `latata_` is the re-run: in under three hundred
+instructions it calls `ftocta_`, the nine-hundred-instruction take-off
+computation, along with `capeta_`, `gvmuta_`, `calvmo_` and the rest of the
+performance chain. `getata_` only calls the getter `gefpta_`.
+
+The first block shows the fallback. If the forward perturbation fails,
+`casnta_` negates it — the value handed to the second `svripe_` is `-rec[7]`,
+so `rec[7]` is the step size — and re-runs; only if that fails too does it set
+the failure flag. Six re-runs against five collection points, the extra being
+that retry.
+
+So each constraint's sensitivity to the speed is a one-sided difference with a
+sign-flipped retry, which is worth knowing before trying to reproduce the
+converged ratio: the original's derivatives carry the truncation error of that
+difference, and the step is then damped by 0.9 on top.
+
 `gk1vta_(lo, hi, out)` decides whether K1 is a free variable at all, by testing
 the pair against a hard window whose ends are the constants 0.8500000 and
 0.9999990. That window is not the deck's: every fixture requests [0.840,
@@ -1181,9 +1220,9 @@ the -9999916.11 seen above is a computed margin, not a marker.
   up to 13000 kg. It is not the weight-maximising choice and not `K1MIN`; a
   floor from Vmcg is the standing candidate and does not yet reconcile with
   the printed speeds. The mechanism that moves it is now read, `dk1ta_`'s
-  ratio test and `ouprta_`'s damping around it, but not the margins and
-  derivatives themselves, which `casnta_` assembles from thirteen arguments.
-  That is the next thing to read.
+  ratio test, `ouprta_`'s damping around it and `casnta_`'s finite differences
+  underneath, but not what `latata_` and `ftocta_` actually evaluate, which is
+  where the margins themselves are formed.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

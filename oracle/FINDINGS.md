@@ -841,7 +841,30 @@ routine loads.
 
 So V1/VR is not optimised. It is moved by the smallest step that satisfies
 whichever constraint is violated, and it comes to rest against that
-constraint, which is why the reported minimum and maximum V1/VR are equal.
+constraint.
+
+### Except that on these fixtures `dk1ta_` never runs
+
+Tracing TEST_4 for the whole cluster settles it: `casnta_` is entered 31 times,
+`latata_` and `getata_` 79 times each and `svripe_` 179, while **`dk1ta_` and
+`dk2ta_` are never called at all**. So the ratio test above is real code and
+correctly read, but it is not what produces the converged ratio in any fixture
+we have. It must be reached only under an option none of these decks select.
+
+`gk1vta_` is called twice, and the trace shows its arguments are 0.840 and
+1.000, the deck's `K1MIN` and `K1MAX` exactly, which confirms the reading of
+its signature. Its window is 0.85 to 0.9999990 and the deck's range extends
+past both ends, so whatever verdict that produces is the same in all four
+fixtures — and none of them go on to step K1.
+
+The trace also settles what `svripe_` sets. Its argument runs 59.8, 63.2,
+63.4, 64.2 and similar, which are metres per second, around 120 knots against
+TEST_4's reported VR of 113.4. So it is a speed, not a ratio, and `casnta_`'s
+finite differences perturb a speed.
+
+What remains true is that the sensitivity machinery does run, hard: 79 full
+re-runs of the take-off computation on one case. What is no longer supported is
+the claim that a ratio test on those sensitivities is what sets V1/VR here.
 
 ### How `ouprta_` drives the step
 
@@ -1220,9 +1243,10 @@ the -9999916.11 seen above is a computed margin, not a marker.
   up to 13000 kg. It is not the weight-maximising choice and not `K1MIN`; a
   floor from Vmcg is the standing candidate and does not yet reconcile with
   the printed speeds. The mechanism that moves it is now read, `dk1ta_`'s
-  ratio test, `ouprta_`'s damping around it and `casnta_`'s finite differences
-  underneath, but not what `latata_` and `ftocta_` actually evaluate, which is
-  where the margins themselves are formed.
+  ratio test and `ouprta_`'s damping around it, but that path is not taken by
+  any fixture we have, so it is still open. `siopta_` and `ouprta_` each run
+  four times per case and `casnta_` thirty-one, so the answer is in what they
+  do with the sensitivities rather than in `dk1ta_`.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

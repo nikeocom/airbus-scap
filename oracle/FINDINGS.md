@@ -866,6 +866,34 @@ What remains true is that the sensitivity machinery does run, hard: 79 full
 re-runs of the take-off computation on one case. What is no longer supported is
 the claim that a ratio test on those sensitivities is what sets V1/VR here.
 
+### Reading a traced return address back to a routine
+
+The tracer logs each call as `name @address`, and those addresses become useful
+once the load bias is known. It can be recovered from any traced call whose
+site is already identified in a disassembly: `svripe_ @0x40d3fb43` against the
+`call svripe_` at `casnta_+0x337`, whose following instruction is `0x2d4b43`,
+gives a bias of exactly 0x40A6B000 for these runs. Every other address in the
+same trace then resolves, and two independent checks land where they should —
+`gk1vta_ @0x40d3381c` inside `siopta_`, and `svripe_ @0x40d4ada3` inside a
+different caller.
+
+### V1 is stored as a speed, and the printed ratio is not its quotient
+
+With the bias, the two `sfv1ta_` calls on TEST_4 resolve to `caolsa_` and to
+`caclsa_`, the routine already known for producing the limitation codes through
+`gelcta_`. `caolsa_` reaches it two instructions after `cotsun_`, so the value
+is converted before being stored.
+
+What it stores is a speed: 56.60282 m/s, which is 110.027 knots against
+TEST_4's reported `MINIMUM V1 (IAS)` of 110.02726. Exact.
+
+That closes the arithmetic gap noted earlier from the other side. The printed
+V1/VR is not the quotient of the printed speeds and was never meant to be:
+110.02726 / 113.43799 is 0.96994 while the report prints 0.96895, and TEST_3 is
+further out still, 0.86756 against a printed 0.85978. V1 and the ratio are
+produced separately, so the ratio has to be tracked to its own source rather
+than derived from the speeds.
+
 ### How `ouprta_` drives the step
 
 `ouprta_` calls `dk1ta_` from three places, and the first is preceded

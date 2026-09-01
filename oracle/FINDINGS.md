@@ -1026,6 +1026,63 @@ report prints `V2/VS RATIO -> 1.2071048`. So the converged ratios are readable
 directly out of this vector, and K1 sits 0.031 clear of its upper bound, i.e.
 it is not resting on a bound — the optimisation itself places it.
 
+### `MINIMUM` and `MAXIMUM V1/VR` are the ends of a window, and it usually shuts
+
+The report does not converge one ratio; it reports a band. Across all seven
+fixtures the two printed ends behave the same way:
+
+| fixture | V1/VR min | V1/VR max | balanced | weight | first code |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EXE TEST_1 | 0.89566988 | 1.0000000 | 0.96415466 | 74000.000 | 1 |
+| EXE TEST_2 | 0.98662370 | 0.98662370 | — | 80349.617 | |
+| EXE TEST_3 | 0.94934791 | 0.94934791 | — | 75034.055 | |
+| EXE TEST_4 | 0.96894759 | 0.96894759 | — | 49739.844 | 6 |
+| DLL TEST_1 | 1.0000000 | 1.0000000 | — | 78755.359 | |
+| DLL TEST_2 | 0.98444802 | 0.98444802 | — | 74012.469 | |
+| DLL TEST_3 | 0.85977739 | 0.85977739 | — | 76566.539 | |
+
+Six of the seven print the same number twice, and their weights are all
+performance numbers. The one that prints a genuine range is the one whose
+weight is 74000.000 exactly and whose first limitation code is 1, "weight <
+maximum take-off weight" — the structural cap, not a performance limit. Its
+`(V1MIN)` and `(V1MAX)` blocks both report codes 1 and 1.
+
+So the reading is that these are the lowest and highest V1/VR that satisfy
+every constraint at the reported weight. Raise the weight and the band shrinks;
+at the performance-limited weight it has closed, which is why the two ends
+coincide and why the weight at closure is the answer. Hold the weight below the
+performance limit, as the structural cap does in EXE TEST_1, and the band is
+still open and gets printed as a range.
+
+Two details corroborate it rather than just fitting it. EXE TEST_1's lower end
+is 0.89566988 while the deck's `K1MIN` is 0.840, so that end is set by a
+constraint and not by the input bound, while its upper end is 1.0000000, which
+is `K1MAX` exactly — the constraints allow everything up to the deck's cap.
+And `BALANCED V1/VR` is a real number in that one fixture alone; everywhere
+else it is the 0.9e21 sentinel, which is what a balanced ratio must be when
+there is no open band left to contain it.
+
+This changes what the engine should be doing. It has been treating V1/VR as a
+single unknown to converge on, which is why the answer looked arbitrary. The
+quantity to compute is the feasible band, and the limiting weight is the weight
+that shuts it.
+
+At the same time TEST_4's four `siopta_` runs, each watched at its `balota_`
+call, are a plain fixed-point iteration rather than one run per printed end:
+
+    run 1  mode 1   K1 1.000000   K2 1.130010    <- K1MAX and the deck's K2
+    run 2  mode 5   K1 0.973103   K2 1.253628
+    run 3  mode 5   K1 0.968946   K2 1.207099
+    run 4  mode 5   K1 0.968946   K2 1.207099    <- repeats, so converged
+
+The watch fires on entry, so each line is the previous run's result. The first
+run starts at `K1MAX` and the deck's K2 under mode 1 and the rest run mode 5.
+Which of these runs, if any, is the one that fills the `(V1MIN)` block as
+against the `(V1MAX)` block is not shown by this, since on TEST_4 both ends are
+the same number. Answering it needs a traced run of EXE TEST_1, whose deck the
+harness does not currently digest — it is 16 kB against the 2.5 kB of the decks
+under `DLL test`, and the run produces an empty `.OUT`.
+
 ### The limitation codes check out end to end against live margins
 
 The slot-to-printed-code table recovered earlier from `scapta_` had only been
@@ -1504,8 +1561,12 @@ the -9999916.11 seen above is a computed margin, not a marker.
   what the last half percent on the refined runways is made of — that claim is
   withdrawn, since groups 17 to 22 take no input the case and the arguments do
   not already account for.
-- What sets V1/VR. This is the largest thing between the engine and the
-  original's own answers: with the traced ratios the accelerate-stop solve
+- What sets V1/VR. Reframed: the printed pair is a feasible band and the
+  limiting weight is the one that shuts it, so the question is no longer what
+  converges a ratio but which constraint bounds the band from each side and how
+  the weight march finds the closure. This is still the largest thing between
+  the engine and the original's own answers: with the traced ratios the
+  accelerate-stop solve
   reproduces the reported maximum take-off weight to a third of a percent on
   every fixture where it binds, and with the engine's own ratios it is out by
   up to 13000 kg. It is not the weight-maximising choice and not `K1MIN`; a

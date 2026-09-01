@@ -221,7 +221,18 @@ double solvePrecalcWeightLimit(const PrecalcBank &bank,
         }
         return governing;
     };
-    return WeightLimitSolver().solve(problem);
+    const double solved = WeightLimitSolver().solve(problem);
+    // A limit that comes back as not-a-number is dropped by the caller, and
+    // there are two quite different reasons for it: the quantity may never
+    // reach the bound anywhere in the bracket, in which case the constraint
+    // simply does not bind, or the bank may refuse the query, which is a
+    // defect. The bracket ends tell them apart.
+    if (!std::isfinite(solved)) {
+        debugWeight("  bracket low", problem.valueAtWeight(lowerWeightKg));
+        debugWeight("  bracket high", problem.valueAtWeight(upperWeightKg));
+        debugWeight("  target", targetValue);
+    }
+    return solved;
 }
 
 double clampedMachQuery(const ScapCase &scapCase)
@@ -520,14 +531,10 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         // TORA and TODA then follow, since a take-off distance available can
         // never be shorter than the run available and TEST_1 declares 3700 and
         // 4100.
-        // The accelerate-stop groups carry two complete sets of networks, and
-        // which one answers is the largest single error left. TEST_1 is
-        // reproduced by the first set to a millimetre and TEST_4, whose
-        // accelerate-stop distance is what binds, by the second to 0.55 percent
-        // against 33 percent from the first. What picks the set is not known.
-        // It is not POPT(14): TEST_2 declares the same value as TEST_4 and
-        // needs the first set, and TEST_3 sits between the two. Until that is
-        // read out of the original, every query goes to the first set.
+        // The accelerate-stop groups hold one block of networks per runway
+        // condition rather than two sets, and the block is picked by the
+        // condition code POPT(14) names; see precalcBlock. On anything but a
+        // dry runway a second network refines the first.
         const double takeoffRunAvailable = runwayLength;
         const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
         const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
@@ -546,6 +553,10 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
             const double solved = solvePrecalcWeightLimit(
                 *precalcBank, scapCase, constraint.groupCodes, constraint.available,
                 37000.0, bankUpperWeightKg, precalcQuery);
+            debugWeight(*constraint.groupCodes.begin() == 12   ? "field, by TODA"
+                        : *constraint.groupCodes.begin() == 17 ? "field, by ASDA"
+                                                               : "field, by TORA",
+                        solved);
             if (!isFiniteWeight(solved))
                 continue;
             neuralFieldWeight = !isFiniteWeight(neuralFieldWeight)

@@ -966,14 +966,91 @@ real varying quantity rather than an integer 4. Element 18 moves a lot,
 139.467, 201.829, 141.739 across successive calls.
 
 Those two are the pair compared in `casnta_`, and the same offsets are compared
-in `ouprta_` and `siopta_`. It does not yet add up: `casnta_` asks whether
-`|rec[3] - rec[18]|` is within 100 and `siopta_` treats `rec[18] > rec[3]` as
-not converged, but the dumped values differ by 135 and more throughout, which
-would make the first always false and the second always true, and the trace
-shows `siopta_`'s refinement branch never taken. So either `siopta_`'s record
-is a different one from `casnta_`'s eighth argument, which its stack slot does
-not oblige it to be, or the two are read at points where the values are not
-what the entry dump shows. Not settled.
+in `ouprta_` and `siopta_`, which for a while did not add up: the dumped values
+differ by 135 and more throughout, which would make `casnta_`'s `|rec[3] -
+rec[18]| < 100` always false and `siopta_`'s `rec[18] > rec[3]` always true,
+while the trace shows `siopta_`'s refinement branch never taken. The record was
+simply the wrong one. `siopta_` does not index its own argument there; it loads
+a fixed static, and that static has a name. See the next section, where the
+same two offsets land on 1354.73 and 1272.60, which satisfy both tests.
+
+### The record `siopta_` reads is `siopta_$TABOPT`, and next to it is `$MARGIN`
+
+`siopta_` does not take the compared record as an argument. Its prologue copies
+the incoming arguments into the low stack slots and then, after the usual PIC
+thunk, computes the slot it later indexes from a fixed displacement:
+
+    calll   ...; popl %ebx; addl $0x413b3e, %ebx   # ebx = 0x6dc120
+    leal    0xb1d7c0(%ebx), %edx
+    movl    %edx, 0x54(%esp)
+    leal    0xb1d940(%ebx), %ebp
+
+0x6dc120 + 0xb1d7c0 is 0x11f98e0 and 0x6dc120 + 0xb1d940 is 0x11f9a60, and the
+symbol table names both: `siopta_$TABOPT` and `siopta_$MARGIN`, module-level
+statics 0x180 bytes apart, so 96 REALs each. `TABOPT` is the constraint value
+vector and `MARGIN` is the matching slack vector. Two more pairs follow at
+`siopta_$TAOB12` and `siopta_$MAOB12`.
+
+Watching both at every `balota_` call on TEST_4, the converged pass reads
+
+    TABOPT  1.20709884  -1.20709884  1354.73303  1233.89014  ...  2499.57397
+            2281.052  ...  -54.3893318  1272.59583  1272.59583  -0.968945622
+            0.968945622  -1e+10 ...
+    MARGIN  0  0  -865.16687  -986.009766  ...  -0.325927734  -218.8479  ...
+            -0.00516891479  -947.304077  -947.304077  -0.128945649
+            -0.0310543776  -1e+10 ...
+
+which settles the previous section at once. The two compared offsets are
+`TABOPT[18]` = 1272.60 and `TABOPT[3]` = 1354.73: their difference is 82.1, so
+`casnta_`'s `< 100` test is true, and 1272.60 is not greater than 1354.73, so
+`siopta_` does not refine — exactly what the trace shows.
+
+The vectors also read straight off as physics, because margin is value minus
+limit:
+
+| slot | TABOPT | MARGIN | implied limit | quantity |
+| ---: | ---: | ---: | ---: | --- |
+| 1, 2 | ±1.20709884 | 0 | ±1.207099 | K2, pinned at its bounds |
+| 3, 4 | 1354.73, 1233.89 | -865.17, -986.01 | 2219.9 | take-off distances vs TODA |
+| 13, 14 | 2499.57, 2281.05 | -0.326, -218.85 | 2499.9 | accelerate-stop vs ASDA |
+| 18, 19 | 1272.60, 1272.60 | -947.30, -947.30 | 2219.9 | take-off runs vs TORA |
+| 20, 21 | ∓0.968945622 | -0.128946, -0.031054 | -0.84, 1.000 | K1 against the deck's bounds |
+
+The deck's `K1MIN` is 0.840 and `K1MAX` is 1.000, so slots 20 and 21 are the
+two sides of the V1/VR window and the value between them is K1 = 0.968946. The
+report prints `MINIMUM V1/VR -> 0.96894759`, which agrees to six figures rather
+than bit for bit, the watch being taken at `balota_`'s entry rather than after
+the last step it takes. The declared ASDA is 2500 and the
+report's accelerate-stop distance is 2499.57. `TABOPT[1]` is 1.2070988 and the
+report prints `V2/VS RATIO -> 1.2071048`. So the converged ratios are readable
+directly out of this vector, and K1 sits 0.031 clear of its upper bound, i.e.
+it is not resting on a bound — the optimisation itself places it.
+
+### The limitation codes check out end to end against live margins
+
+The slot-to-printed-code table recovered earlier from `scapta_` had only been
+checked against the dumped translation block. These margins confirm it
+independently, from the physics, on TEST_4:
+
+- slot 13 carries the accelerate-stop distance and maps to printed 6, "ASD all
+  engine < ASDA";
+- slot 17 is a speed margin of -0.0052 and maps to printed 9, "Vmcg < Vef";
+- slots 20 and 21 are literally ∓K1 against 0.84 and 1.000, and map to printed
+  22 and 23, "V1/VR > V1/VR min" and "V1/VR < V1/VR max".
+
+Running our own `relativeMargins` over these numbers, slot 13 gives
+0.326/2499.9 = 1.3e-4 and slot 17 gives 0.0052/54.39 = 9.5e-5, both under the
+0.001 active threshold, while slot 21 gives 0.031 and slot 20 gives 0.15, both
+above even the 0.01 close threshold. `LimitationPriorityOrder` lists slot 13 at
+index 4 and slot 17 at index 10, so the active list comes out 13 then 17, and
+the table turns those into 6 then 9. The report prints
+
+    FIRST LIMITATION CODE  (V1MIN) ->  6.0000000
+    SECOND LIMITATION CODE (V1MIN) ->  9.0000000
+
+So the whole chain — margins, relative margins, priority order, translation
+table — reproduces the golden codes when it is fed the original's margins. The
+selector is not what is wrong in the engine; the margins it is fed are.
 
 ### `siopta_` drives the march, and halves the step to refine
 
@@ -1412,13 +1489,12 @@ the -9999916.11 seen above is a computed margin, not a marker.
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
-- The write inside `runscap_` that prints the limitation code. The published
-  code list narrows what each code can mean, but the routine that turns a
-  constraint into one is still unread, and the `ACTCON` shortcut that seemed
-  to answer it has been withdrawn.
-- Which slot of each distance pair is the engine-out one. The families are now
-  settled — ASDA, TODA and TORA hold two slots each — but the bounds within a
-  pair are identical, so separating them needs the values.
+- Which slot of each distance pair is the engine-out one. The families are
+  settled and `siopta_$TABOPT` now supplies the values, which differ within a
+  pair — 2499.57 against 2281.05 on TEST_4's accelerate-stop slots — so
+  `scapta_`'s table assigns the longer one to the all-engine code. That the
+  all-engine distance is the longer of the two is worth a second fixture
+  before it is relied on.
 - Where the 200 kg probe offset is set, and what switches it to 2 kg.
 - Which quantity refinement key 19 names. What it selects is pinned from both
   sides, but the name would say whether the runway is the only thing that ever
@@ -1439,6 +1515,10 @@ the -9999916.11 seen above is a computed margin, not a marker.
   any fixture we have. What is now known is the search itself: three variables,
   weight, K1 and K2, probed at 200 kg and 0.001, starting from the deck's
   bounds and converging on the reported answers. What decides each step is not.
+  The converged value is at least no longer a mystery to read: it is
+  `siopta_$TABOPT[21]`, 0.968945622 on TEST_4 against a printed 0.96894759, and
+  its margins put it 0.031 clear of `K1MAX` and 0.129 clear of `K1MIN`, so no
+  bound is holding it.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

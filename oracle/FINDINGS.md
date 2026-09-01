@@ -724,6 +724,53 @@ engine estimates it and that estimate touches nothing the fixtures report.
 Codes 7, 8 and 9 are zero there, being the arguments. The array does not
 change once a run starts.
 
+## The speed ratios, not the bank, are what the field limit is missing
+
+The bank's own field length solve was 3.3% out on TEST_4 and 20% out on
+TEST_3, which looked like a defect in the bank. It is not. Both ratios the
+bank is queried with are wrong, and the weight the solve lands on is very
+sensitive to them.
+
+The engine feeds `POPT(4)` as V1/VR, which is 1.000 in every fixture, and a
+fitted offset over `POPT(8)` as V2/Vs. The original converges both. Its last
+`perfne_` call per fixture carries what it converged on:
+
+| case | V1/VR | V2/Vs |
+| ---- | ----- | ----- |
+| TEST_1 | 1.0000000 | 1.175526 |
+| TEST_2 | 0.9844481 | 1.143245 |
+| TEST_3 | 0.8597772 | 1.165010 |
+| TEST_4 | 0.9679211 | 1.207099 |
+
+Feeding those to the accelerate-stop solve instead, with nothing else changed:
+
+| case | solve | original MTOW | miss | was |
+| ---- | ----- | ------------- | ---- | --- |
+| TEST_2 | 74114.9 | 74012.5 | 0.14% | 8000 kg low |
+| TEST_3 | 76319.3 | 76566.5 | 0.32% | 13000 kg low |
+| TEST_4 | 49657.2 | 49739.8 | 0.17% | 3.3% high |
+
+So the bank, the block selection and the refinement cascade are all close
+enough to reproduce the original's own maximum take-off weight to within a
+third of a percent on every fixture where accelerate-stop binds. What is
+missing is upstream of them.
+
+Two things follow. The solve lands on the reported maximum take-off weight,
+not on the reported field length limited weight, which settles that entry in
+the open list: the engine files it under the wrong heading. TEST_1 is the one
+case it does not track, and there the maximum take-off weight is limited by an
+obstacle rather than by the runway, so there is nothing for an
+accelerate-stop solve to match.
+
+The other is that the remaining half percent on refined runways cannot be
+separated from this yet. The refinement was the only suspect left because the
+inputs were thought to be right; they are not, and at the traced converged
+ratios the refined rows were already inside a percent.
+
+This also rules out fitting: the four converged V1/VR values are 1.000, 0.984,
+0.860 and 0.968, with no pattern in the cases that would produce them. They
+have to be solved for the way the original solves them.
+
 ## Pressure altitude: `qnhpat_`
 
 `qnhpat_(pressure, elevation)` returns the pressure altitude and is a plain
@@ -1009,9 +1056,18 @@ the -9999916.11 seen above is a computed margin, not a marker.
   what the last half percent on the refined runways is made of — that claim is
   withdrawn, since groups 17 to 22 take no input the case and the arguments do
   not already account for.
-- What the last half percent on the refined runways is then. It has to be in
-  the refinement cascade itself, which is now the only part of those groups'
-  evaluation not pinned from both ends.
+- How the original converges V1/VR. This is now the largest thing between the
+  engine and the original's own answers: with the traced ratios the
+  accelerate-stop solve reproduces the reported maximum take-off weight to a
+  third of a percent on every fixture where it binds, and with the engine's
+  own ratios it is out by up to 13000 kg. The four converged values follow no
+  pattern that could be fitted.
+- How V2/Vs is converged. `biroot_` drives it against the first segment
+  gradient target, which is read, but the engine still adds a fitted offset to
+  `POPT(8)` instead.
+- What the last half percent on the refined runways is. The refinement cascade
+  was the only suspect left, but that rested on the inputs being right, and
+  they were not.
 - Which runway states map to condition codes 3 and 5. States 2 and 3 abort on
   TEST_4 before a network is reached, so only the pattern either side of them
   is evidence.

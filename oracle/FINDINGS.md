@@ -843,6 +843,36 @@ So V1/VR is not optimised. It is moved by the smallest step that satisfies
 whichever constraint is violated, and it comes to rest against that
 constraint, which is why the reported minimum and maximum V1/VR are equal.
 
+### How `ouprta_` drives the step
+
+`ouprta_` calls `dk1ta_` from three places, and the first is preceded
+immediately by `casnta_`, the routine that assembles the constraint set, called
+with thirteen arguments. So the sequence per iteration is: build the
+constraints, take a ratio-test step in K1, damp it, apply it.
+
+The call site confirms the argument reading. The direction logical is written
+`.TRUE.` into the stack slot whose address is handed over as the first
+argument two instructions earlier, and element 20 of the margin array is set to
+0.0 just before the call, so that one constraint cannot be what the ratio test
+picks. Element indices follow from the `-0x4(base,i,4)` addressing: byte offset
+0x4c is element 20, 0x44 is element 18, 0x8 is element 3.
+
+The raw step is never applied as it stands. On the plain path it is multiplied
+by 0.9. On the two guarded paths it is first compared against a limit built
+from the constraint record,
+
+    limit = margin[18] / (rec[3] - rec[18])
+
+taken only when `margin[18]` is negative, and the smaller of the two survives;
+one path then damps by 0.9 as before while the other moves a quarter of the way
+from the step to the limit and subtracts 0.02. The constants `ouprta_` loads
+around this are 0.0, 0.9, 4.0, -0.02, -0.05, -1.0, 1.2, 1e-10, -1e-5 and
+-1.0e10.
+
+The index that `dk1ta_` returns is tested against 29 right after the call, and
+a match jumps far out of the main path, so constraint 29 is handled specially
+rather than stepped against like the others.
+
 `gk1vta_(lo, hi, out)` decides whether K1 is a free variable at all, by testing
 the pair against a hard window whose ends are the constants 0.8500000 and
 0.9999990. That window is not the deck's: every fixture requests [0.840,
@@ -1150,9 +1180,13 @@ the -9999916.11 seen above is a computed margin, not a marker.
   every fixture where it binds, and with the engine's own ratios it is out by
   up to 13000 kg. It is not the weight-maximising choice and not `K1MIN`; a
   floor from Vmcg is the standing candidate and does not yet reconcile with
-  the printed speeds. The mechanism that moves it is now read — `dk1ta_`'s
-  ratio test — but not the margins and derivatives it is handed, which
-  `ouprta_` assembles.
+  the printed speeds. The mechanism that moves it is now read, `dk1ta_`'s
+  ratio test and `ouprta_`'s damping around it, but not the margins and
+  derivatives themselves, which `casnta_` assembles from thirteen arguments.
+  That is the next thing to read.
+- Why constraint 29 is excluded from the K1 step, and what it is. It is the one
+  the returned index is tested against, and element 20 of the margin array is
+  separately zeroed before each step so that it cannot be selected either.
 - Which weight the reported field length limited weight is. It is not the
   accelerate-stop solve, which lands on the maximum take-off weight, and not
   that solve at `K1MIN` either.

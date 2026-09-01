@@ -1072,6 +1072,55 @@ TEST_CASE(translatesConstraintPositionsTheWayScaptaDoes)
     QCOMPARE(scap::reportedLimitationCode(-3), 0);
 }
 
+TEST_CASE(turnsTest4sOwnMarginsIntoItsPrintedCodes)
+{
+    // siopta_$TABOPT and siopta_$MARGIN, watched at the last balota_ call of
+    // TEST_4, so this runs the whole chain on the original's own numbers
+    // rather than on a stage of it we reconstructed.
+    static const double value[] = {
+        1.20709884, -1.20709884, 1354.73303, 1233.89014, 80.0439606, 77.5909958, -58.2556839,
+        -61.9085503, -3.80842233, -1e+10, -0.0554256141, -0.0759848058, 2499.57397, 2281.052,
+        0.542181969, 0.483369619, -54.3893318, 1272.59583, 1272.59583, -0.968945622, 0.968945622,
+        -1e+10, -1e+10, -1e+10, -2238.42627, -56.4465904, -1e+10, -3.65286636, -1e+10, 311.284027,
+        0, 0, 0, -1e+10, 67.1487198, 56.4465904, -9999941, -10000057, -61.9085503, -58.2556839,
+        -61.9085503, 68.509697, -68.509697, -1e+10, -140.404846, -151.115402};
+    static const double margin[] = {
+        0, 0, -865.16687, -986.009766, -20.5303879, -22.9833527, -0.0157203674, -0.895729065,
+        -3.80842233, -1e+10, -100.05542, -0.0999751985, -0.325927734, -218.8479, -0.457768023,
+        -0.516580343, -0.00516891479, -947.304077, -947.304077, -0.128945649, -0.0310543776,
+        -1e+10, -1e+10, -1e+10, -2695.52637, -5.31723785, -1e+10, -103.652863, -1e+10, -1486.71594,
+        -0.523593724, -0.523593724, -0.523593724, -1e+10, -28.013504, -9999943, -9999941,
+        -10000057, -61.8985519, -10000057, -61.8985519, -930.490295, -68.509697, -1e+10,
+        -123.590851, -134.301407};
+    constexpr int count = static_cast<int>(sizeof value / sizeof *value);
+    static_assert(count == static_cast<int>(sizeof margin / sizeof *margin), "paired vectors");
+
+    // A margin is the value less its limit, which is what makes the vector
+    // readable: slot 13 is the accelerate-stop distance against the declared
+    // 2500, and slots 20 and 21 are the two sides of the V1/VR window.
+    std::vector<double> bound(count);
+    for (int i = 0; i < count; ++i)
+        bound[i] = static_cast<float>(value[i] - margin[i]);
+    QVERIFY(std::fabs(bound.at(12) - 2499.8999) < 1e-3);
+    QVERIFY(std::fabs(bound.at(19) + 0.840) < 1e-6);   // -K1MIN from the deck
+    QVERIFY(std::fabs(bound.at(20) - 1.000) < 1e-6);   //  K1MAX from the deck
+
+    // The report prints 0.96894759. This is watched at balota_'s entry, a step
+    // short of that, so it agrees to six figures rather than bit for bit.
+    QVERIFY(std::fabs(value[20] - 0.96894759) < 3e-6);
+
+    const std::vector<double> relative = scap::relativeMargins(margin, bound.data(), count);
+    const scap::LimitationLists lists = scap::selectLimitations(relative, 0);
+
+    // Nothing binds by being nearest zero: slot 17 is the tightest of the
+    // three and still prints second, because the priority order puts the
+    // accelerate-stop slot ahead of it.
+    QCOMPARE(lists.active, (std::vector<int>{13, 17, 7}));
+    QVERIFY(lists.close.empty());
+    QCOMPARE(scap::reportedLimitationCode(lists.active.at(0)), 6); // FIRST  in TEST_4.OUT
+    QCOMPARE(scap::reportedLimitationCode(lists.active.at(1)), 9); // SECOND in TEST_4.OUT
+}
+
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)
 {
     scap::BrakeEnergySolver solver;

@@ -909,6 +909,36 @@ Not every variable moves in every case. TEST_3 opens at K2 = 1.165010 and ends
 there unchanged, so its V2/Vs was fixed before this loop ran and only the
 weight and K1 were searched. TEST_1 and TEST_4 open at 1.130010 and move.
 
+### The tail is a weight march in fixed 3180 kg steps
+
+The end of the TEST_4 trajectory is not a search at all. Its base points run
+
+    52542.75  K1=0.9386402
+    55722.75  K1=0.9029287
+    58902.75  K1=0.8724607
+    62082.75  K1=0.8460372
+
+where each weight is exactly 3180.00 above the last, and K1 falls as the weight
+rises — the same direction the bank gives when the field limit is swept against
+V1/VR. The march then stops, the run jumps back to 49940.32 / 0.9689456, the
+best point it had already found, and finishes with two small refinements
+landing on 50012.18 / 0.9679211.
+
+That 3180 is `balota_`'s second argument, and it is the same 3180 in all three
+fixtures, so it comes from the aeroplane data rather than the deck, which does
+not contain it. `balota_`'s signature reads
+
+    balota_(mode, 3180.0, tol, ?, W, K1)
+
+with mode 1 or 5 and tol either 0.025 or 0.050. Its last call per case carries
+the finished answer: TEST_1 gets 78755.37 against a reported 78755.359 and K1 =
+1, TEST_3 gets 76566.55 against 76566.539 and K1 = 0.8597772, both exact to the
+printed digits.
+
+So the outer solve is a march with a fixed step, a return to the best feasible
+point, and a refinement — not a Newton iteration, which is why the K1 path
+looked erratic.
+
 The K1 path is not monotone — on TEST_4 it runs 1.0, 0.98149, 0.99039, 1.0,
 0.99533, 1.0, 0.96864, 0.97310, 0.94174, 0.96809, 0.94110, 0.95385, 0.96895 —
 so this is a search over the three variables together, not a sequence of

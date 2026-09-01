@@ -805,6 +805,51 @@ That looked promising on TEST_3, where 0.84 gives 78887 against a reported
 79127, but TEST_2 gives 77383 against a reported 81079 and TEST_1 gives 81592
 against 84828. The agreement on TEST_3 is a coincidence.
 
+### Where V1/VR is converged: `dk1ta_`, and the ratio test
+
+`sidtsa_` turned out to be the wrong place. It is called only by `scap_` and is
+a flat run of about a hundred setters that pushes the parsed deck into every
+module's COMMON, `sv1nta_` and `sv1xta_` among them; it stores `K1MIN` and
+`K1MAX` and computes nothing. The other three routines that write those bounds
+are the same kind of thing one level up: `sk1osa_` switches on an integer from
+`intsa_` and compares strings with `equasa_` against constants, so the whole
+`sa` module is the input deck parser and `sk1osa_` is parsing the keyword that
+selects the K1 option.
+
+The convergence is in the `ta` module, alongside everything else already read
+there, and the callers say what each piece is for:
+
+| routine | called by | |
+| ------- | --------- | - |
+| `dk1ta_` | `ouprta_` | step in K1 |
+| `dk2ta_` | `feasta_` | step in K2 |
+| `gk1vta_` | `siopta_` | is K1 free |
+| `lik2ta_` | `balota_` | limit on K2 |
+| `tek1ta_` | `casnta_` | |
+
+`dk1ta_(down, deriv, margin, step, index)` is a ratio test, the same shape as
+the weight step in `dwcata_`. It walks the constraints, `block[0x1c]` of them,
+and considers only those whose margin is negative, that is violated. For each
+it forms `-margin[i] / deriv[i]`, the Newton step that would bring that one
+constraint back to zero on its own, and keeps the one nearest zero, returning
+its index through the fifth argument. The first argument picks the direction:
+when it is true only constraints with a negative derivative count and the
+result is clamped to be non-positive, otherwise only positive derivatives count
+and the result is clamped to be non-negative. Both branches start their
+running best at -1.0e10 and the clamp is against 0.0, the two constants the
+routine loads.
+
+So V1/VR is not optimised. It is moved by the smallest step that satisfies
+whichever constraint is violated, and it comes to rest against that
+constraint, which is why the reported minimum and maximum V1/VR are equal.
+
+`gk1vta_(lo, hi, out)` decides whether K1 is a free variable at all, by testing
+the pair against a hard window whose ends are the constants 0.8500000 and
+0.9999990. That window is not the deck's: every fixture requests [0.840,
+1.000], and the bank normalises its V1/VR input over [0.84, 1.0], so the
+library's own floor of 0.85 sits above the requested one. TEST_3 converges to
+0.85977739, just above that floor rather than on it.
+
 Since the limit only falls as V1/VR rises, whatever sets it has to be a floor
 pushing it up from below, and the obvious candidate is V1 not being allowed
 below Vmcg — which is the constraint behind printed code 9, exactly TEST_4's
@@ -1105,8 +1150,9 @@ the -9999916.11 seen above is a computed margin, not a marker.
   every fixture where it binds, and with the engine's own ratios it is out by
   up to 13000 kg. It is not the weight-maximising choice and not `K1MIN`; a
   floor from Vmcg is the standing candidate and does not yet reconcile with
-  the printed speeds. `sidtsa_`, the largest of the four routines that write
-  the V1 bounds, has not been read.
+  the printed speeds. The mechanism that moves it is now read — `dk1ta_`'s
+  ratio test — but not the margins and derivatives it is handed, which
+  `ouprta_` assembles.
 - Which weight the reported field length limited weight is. It is not the
   accelerate-stop solve, which lands on the maximum take-off weight, and not
   that solve at `K1MIN` either.

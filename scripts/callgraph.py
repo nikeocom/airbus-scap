@@ -186,7 +186,14 @@ def cmd_callers(program: Program, args) -> None:
 
 
 def cmd_body(program: Program, args) -> None:
-    text = "\n".join(program.bodies.get(args.symbol, []))
+    # Calls into the library's own routines read as bare PLT stub addresses,
+    # which makes a long body impossible to follow. The stubs are already
+    # resolved for the graph, so spend them here too.
+    lines = []
+    for line in program.bodies.get(args.symbol, []):
+        callee = program._call_target(line.split("\t", 1)[-1].strip())
+        lines.append(f"{line}  # {callee}" if callee and "<.plt" in line else line)
+    text = "\n".join(lines)
     if args.out:
         Path(args.out).write_text(text)
         print(f"wrote {args.out} ({program.instruction_count(args.symbol)} instructions)")

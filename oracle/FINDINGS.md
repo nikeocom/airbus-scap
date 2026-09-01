@@ -944,6 +944,37 @@ So the outer solve is a march with a fixed step, a return to the best feasible
 point, and a refinement — not a Newton iteration, which is why the K1 path
 looked erratic.
 
+### The solver state record, partly named
+
+`casnta_`'s eighth argument is the solver's state, and dumping it as a REAL
+array alongside the traced call arguments names several elements outright,
+because three of them are the arguments themselves. A call logged with weight
+64708.17 and K2 1.140724 dumps
+
+    ... 3180  1  -1e+10  0  139.466675  0  0  64708.168  1  1.14072394 ...
+       (14) (15)  (16) (17)    (18)   (19)(20)   (21)   (22)    (23)
+
+so element 21 is the weight, 22 is K1 and 23 is K2, matching the logged
+arguments digit for digit. Element 14 holds 3180, the march step `balota_` is
+handed, and element 16 holds -1.0e10, the same sentinel `dk1ta_` starts its
+reduction from. Elements 4 and 5 run 64.16 and 58.82, metres per second, so the
+record carries the current speeds too.
+
+Element 3 sits at 3.99951 and barely moves; the same near-four value shows up
+as `latata_`'s sixth argument, at 3.999437, 3.999355 and 3.999645, so it is a
+real varying quantity rather than an integer 4. Element 18 moves a lot,
+139.467, 201.829, 141.739 across successive calls.
+
+Those two are the pair compared in `casnta_`, and the same offsets are compared
+in `ouprta_` and `siopta_`. It does not yet add up: `casnta_` asks whether
+`|rec[3] - rec[18]|` is within 100 and `siopta_` treats `rec[18] > rec[3]` as
+not converged, but the dumped values differ by 135 and more throughout, which
+would make the first always false and the second always true, and the trace
+shows `siopta_`'s refinement branch never taken. So either `siopta_`'s record
+is a different one from `casnta_`'s eighth argument, which its stack slot does
+not oblige it to be, or the two are read at points where the values are not
+what the entry dump shows. Not settled.
+
 ### `siopta_` drives the march, and halves the step to refine
 
 `siopta_` calls `balota_` from three sites, and the code around them gives both

@@ -866,6 +866,54 @@ What remains true is that the sensitivity machinery does run, hard: 79 full
 re-runs of the take-off computation on one case. What is no longer supported is
 the claim that a ratio test on those sensitivities is what sets V1/VR here.
 
+### The outer solver, read straight off `latata_`'s arguments
+
+Tracing the whole `ta` module and reading `latata_`'s first three real
+arguments gives the outer iteration directly, because they are the weight, K1
+and K2 it is being asked to evaluate at. On TEST_4 the run opens at
+
+    W=64419.62   K1=1.0000000   K2=1.130010
+
+and closes at
+
+    W=49740.32   K1=0.9689456   K2=1.207099
+
+against a report of 49739.844, 0.96894759 and 1.2071048. The other fixtures
+close the same way, K1 and K2 landing on the reported values exactly:
+
+| case | final W | reported MTOW | final K1 | reported | final K2 | reported |
+| ---- | ------- | ------------- | -------- | -------- | -------- | -------- |
+| TEST_1 | 78955.37 | 78755.359 | 1.0000000 | 1.0000000 | 1.175526 | 1.1755266 |
+| TEST_3 | 76766.55 | 76566.539 | 0.8597772 | 0.85977739 | 1.165010 | 1.1650100 |
+
+The weight in that last row is 200.01 above the reported answer in both cases,
+because the final call is the probe rather than the base point. That settles
+where the 200 kg offset from the open list lives: it is the weight probe of
+this loop.
+
+The calls come in threes, and differencing them gives the step sizes. Around a
+base point the run evaluates the weight 200 kg below it, then the same weight
+with K2 raised by 0.001, then again with K1 lowered by 0.001. So all three
+variables are probed, at 200 kg, 0.001 and 0.001, and the 79 `latata_` calls on
+one case are about twenty-six such triples.
+
+Two things follow that matter more than the mechanism.
+
+The loop starts at the deck's bounds. K1 opens at 1.000, which is `K1MAX`, and
+K2 at 1.130010, which is `POPT(8)` plus 1e-5. **Those are precisely the values
+the engine currently feeds the bank as though they were answers.** So the
+engine is not using a wrong rule for the ratios; it is reporting the solver's
+starting point.
+
+Not every variable moves in every case. TEST_3 opens at K2 = 1.165010 and ends
+there unchanged, so its V2/Vs was fixed before this loop ran and only the
+weight and K1 were searched. TEST_1 and TEST_4 open at 1.130010 and move.
+
+The K1 path is not monotone — on TEST_4 it runs 1.0, 0.98149, 0.99039, 1.0,
+0.99533, 1.0, 0.96864, 0.97310, 0.94174, 0.96809, 0.94110, 0.95385, 0.96895 —
+so this is a search over the three variables together, not a sequence of
+independent one-dimensional solves.
+
 ### Reading a traced return address back to a routine
 
 The tracer logs each call as `name @address`, and those addresses become useful
@@ -1272,9 +1320,9 @@ the -9999916.11 seen above is a computed margin, not a marker.
   floor from Vmcg is the standing candidate and does not yet reconcile with
   the printed speeds. The mechanism that moves it is now read, `dk1ta_`'s
   ratio test and `ouprta_`'s damping around it, but that path is not taken by
-  any fixture we have, so it is still open. `siopta_` and `ouprta_` each run
-  four times per case and `casnta_` thirty-one, so the answer is in what they
-  do with the sensitivities rather than in `dk1ta_`.
+  any fixture we have. What is now known is the search itself: three variables,
+  weight, K1 and K2, probed at 200 kg and 0.001, starting from the deck's
+  bounds and converging on the reported answers. What decides each step is not.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

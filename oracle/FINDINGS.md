@@ -952,37 +952,44 @@ independent one-dimensional solves.
 ### Reading a traced return address back to a routine
 
 The tracer logs each call as `name @address`, and those addresses resolve to
-routines once the load bias is known. Do not derive the bias by eye. The
-tracer already prints it, as a first line of the form
+routines once the load bias is known.
+
+**The bias is different in every run.** Each trace file carries its own on its
+first line,
 
     # bias-probe smodta_ runtime=0x40d2cc6c
 
-and subtracting `smodta_`'s link address gives 0x40A70000 for these runs. An
-attempt to recover it instead by matching a traced address against a plausible
-call site produced 0x40A6B000, which is wrong by 0x5000 and still looked
-convincing, so every attribution made from it was wrong too.
+and the bias is that runtime address less the probe symbol's link address. The
+traces taken here fall into two groups, 0x40A6B000 for some and 0x40A70000 for
+others, differing by 0x5000. Applying one trace's bias to another trace's
+addresses produces attributions that are wrong but entirely plausible-looking,
+which cost a round of false conclusions here before it was noticed. Always take
+the bias from the same file as the address.
 
-The check that settles it is exact rather than plausible: `latata_ @0x40d44b6c`
-resolves to `casnta_+0x360`, and the instruction at 0x2d4b6c in the
-disassembly is the `addl $0x1c, %esp` that follows the `call latata_` at
-0x2d4b67. Only an exactly correct bias lands on the instruction after a call.
+The check that a bias is right is exact rather than plausible: a traced return
+address must land on the instruction immediately after a `call` to the routine
+that was logged. `latata_ @0x40d44b6c` in a 0x40A70000 run resolves to
+`casnta_+0x360`, and 0x2d4b6c holds the `addl $0x1c, %esp` following the
+`call latata_` at 0x2d4b67. `gk1vta_ @0x40d3381c` in a 0x40A6B000 run resolves
+to `siopta_+0x2f8`, right after the call at 0x2c8817. Both check out; neither
+would under the other's bias.
 
 One caveat on reading the result. Attribution walks the symbol table for the
 nearest preceding symbol, so an address inside an unnamed static routine is
 reported against whatever named routine precedes it, with a large offset.
 Offsets in the hundreds of bytes are trustworthy; offsets in the thousands mean
-the real owner is not in the table.
+either the real owner is not in the table or the bias is from the wrong run.
 
 ### V1 is stored as a speed, and the printed ratio is not its quotient
 
-Where the two `sfv1ta_` calls on TEST_4 come from is not settled. Their
-addresses land several thousand bytes past `cohlsa_`, which is the unreliable
-case above, and the static call graph gives `caclsa_`, `calmsa_`, `calosa_`,
-`caolsa_`, `moowsa_` and `sidtsa_` as the possible callers, none of them
-`cohlsa_`. So the caller is an unnamed routine and picking one of the six would
-be a guess.
+Resolved against their own run's bias, the two `sfv1ta_` calls on TEST_4 come
+from `caolsa_+0x139` and from `caclsa_+0xdd`, the latter being the routine
+already known for producing the limitation codes through `gelcta_`. Both are
+small offsets into routines the static call graph lists as callers of
+`sfv1ta_`, so they agree from both directions. `caolsa_` reaches it two
+instructions after `cotsun_`, so the value is converted before being stored.
 
-What is settled is the value. What `sfv1ta_` stores is a speed: 56.60282 m/s, which is 110.027 knots against
+What `sfv1ta_` stores is a speed: 56.60282 m/s, which is 110.027 knots against
 TEST_4's reported `MINIMUM V1 (IAS)` of 110.02726. Exact.
 
 That closes the arithmetic gap noted earlier from the other side. The printed

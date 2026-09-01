@@ -897,6 +897,11 @@ with K2 raised by 0.001, then again with K1 lowered by 0.001. So all three
 variables are probed, at 200 kg, 0.001 and 0.001, and the 79 `latata_` calls on
 one case are about twenty-six such triples.
 
+The three calls in each triple come from three fixed sites, `casnta_+0x360`,
+`casnta_+0x5b4` and `casnta_+0x99c`, which confirms from the running program
+what the disassembly suggested: `casnta_` is the routine that builds the
+Jacobian, and it does so in the three variables of the outer solve.
+
 Two things follow that matter more than the mechanism.
 
 The loop starts at the deck's bounds. K1 opens at 1.000, which is `K1MAX`, and
@@ -946,23 +951,38 @@ independent one-dimensional solves.
 
 ### Reading a traced return address back to a routine
 
-The tracer logs each call as `name @address`, and those addresses become useful
-once the load bias is known. It can be recovered from any traced call whose
-site is already identified in a disassembly: `svripe_ @0x40d3fb43` against the
-`call svripe_` at `casnta_+0x337`, whose following instruction is `0x2d4b43`,
-gives a bias of exactly 0x40A6B000 for these runs. Every other address in the
-same trace then resolves, and two independent checks land where they should —
-`gk1vta_ @0x40d3381c` inside `siopta_`, and `svripe_ @0x40d4ada3` inside a
-different caller.
+The tracer logs each call as `name @address`, and those addresses resolve to
+routines once the load bias is known. Do not derive the bias by eye. The
+tracer already prints it, as a first line of the form
+
+    # bias-probe smodta_ runtime=0x40d2cc6c
+
+and subtracting `smodta_`'s link address gives 0x40A70000 for these runs. An
+attempt to recover it instead by matching a traced address against a plausible
+call site produced 0x40A6B000, which is wrong by 0x5000 and still looked
+convincing, so every attribution made from it was wrong too.
+
+The check that settles it is exact rather than plausible: `latata_ @0x40d44b6c`
+resolves to `casnta_+0x360`, and the instruction at 0x2d4b6c in the
+disassembly is the `addl $0x1c, %esp` that follows the `call latata_` at
+0x2d4b67. Only an exactly correct bias lands on the instruction after a call.
+
+One caveat on reading the result. Attribution walks the symbol table for the
+nearest preceding symbol, so an address inside an unnamed static routine is
+reported against whatever named routine precedes it, with a large offset.
+Offsets in the hundreds of bytes are trustworthy; offsets in the thousands mean
+the real owner is not in the table.
 
 ### V1 is stored as a speed, and the printed ratio is not its quotient
 
-With the bias, the two `sfv1ta_` calls on TEST_4 resolve to `caolsa_` and to
-`caclsa_`, the routine already known for producing the limitation codes through
-`gelcta_`. `caolsa_` reaches it two instructions after `cotsun_`, so the value
-is converted before being stored.
+Where the two `sfv1ta_` calls on TEST_4 come from is not settled. Their
+addresses land several thousand bytes past `cohlsa_`, which is the unreliable
+case above, and the static call graph gives `caclsa_`, `calmsa_`, `calosa_`,
+`caolsa_`, `moowsa_` and `sidtsa_` as the possible callers, none of them
+`cohlsa_`. So the caller is an unnamed routine and picking one of the six would
+be a guess.
 
-What it stores is a speed: 56.60282 m/s, which is 110.027 knots against
+What is settled is the value. What `sfv1ta_` stores is a speed: 56.60282 m/s, which is 110.027 knots against
 TEST_4's reported `MINIMUM V1 (IAS)` of 110.02726. Exact.
 
 That closes the arithmetic gap noted earlier from the other side. The printed

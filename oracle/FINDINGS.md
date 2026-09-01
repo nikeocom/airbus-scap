@@ -944,6 +944,34 @@ So the outer solve is a march with a fixed step, a return to the best feasible
 point, and a refinement — not a Newton iteration, which is why the K1 path
 looked erratic.
 
+### `siopta_` drives the march, and halves the step to refine
+
+`siopta_` calls `balota_` from three sites, and the code around them gives both
+the argument order and the continuation rule.
+
+The last three pushes before the call are the addresses of three stack slots,
+and counting the pushes back to their pre-call offsets identifies them as the
+mode, the step and the tolerance, in that order — which is exactly the
+`mode, 3180, tol` the trace shows in the first three argument positions.
+
+The tolerance is chosen just above: 0.050 normally, and 0.025 when an integer
+in the state is at least 44 and a flag in the block behind GOT slot 0x3378 is
+clear. Both constants are in the binary as 0.02500000 and 0.05000000, and both
+appear in the trace.
+
+After the call the run tests the flag `balota_` returns, and if it is not set,
+compares the same two record elements that turn up everywhere in this loop:
+
+    if rec[18] > rec[3] then not converged
+
+and on that branch it sets the mode from 5 to 4, forces the tolerance to 0.025,
+divides the step by 2.0 and calls `balota_` again. So the refinement is a
+halving of the march step.
+
+That path is not exercised by any fixture we have: the traced modes are 1 and
+5 only, never 4, and the step stays 3180 in every call. So the march reaches
+the answer on these cases without needing to bisect.
+
 The K1 path is not monotone — on TEST_4 it runs 1.0, 0.98149, 0.99039, 1.0,
 0.99533, 1.0, 0.96864, 0.97310, 0.94174, 0.96809, 0.94110, 0.95385, 0.96895 —
 so this is a search over the three variables together, not a sequence of

@@ -771,6 +771,49 @@ This also rules out fitting: the four converged V1/VR values are 1.000, 0.984,
 0.860 and 0.968, with no pattern in the cases that would produce them. They
 have to be solved for the way the original solves them.
 
+### The ratios are the report's own V1/VR and V2/Vs
+
+They are not hidden. `MINIMUM V1/VR`, `MAXIMUM V1/VR` and `V2/VS RATIO` in the
+golden reports carry exactly the values the last `perfne_` call is handed, and
+the minimum and maximum are equal in all four fixtures, so what the report
+calls a range is a single converged answer. `BALANCED V1/VR` is the
+0.9e21 not-applicable sentinel throughout, so the balanced field case never
+runs in these fixtures.
+
+The bounds it converges within are inputs, and `takopt_` names them: `K1MIN`
+and `K1MAX` for V1/VR, `K2MIN`, `K2MAX` and `K2TYPE` for V2/Vs, alongside
+`WMIN`, `WMAX` and `PRECIS` for the weight march. These are `POPT(3)` and
+`POPT(4)`, which the dictionary already had as the V1/VR minimum and maximum.
+All four fixtures request the same [0.840, 1.000] and the same V2/Vs floor of
+1.130, so every difference between their answers is produced by the
+convergence and none of it by the input. The bank's own normalisation range
+for the V1/VR input is [0.84, 1.0], the same pair.
+
+The engine feeds `POPT(4)`, the upper bound, as though it were the answer.
+That is right only for TEST_1, where the converged value happens to sit on the
+bound.
+
+### What does not pick V1/VR
+
+Sweeping V1/VR across its whole range and solving for the field limit at each
+point gives a curve that falls monotonically, from 78887 kg at 0.84 to 63135
+at 1.0 on TEST_3, with no interior maximum. So the original is not choosing
+the ratio that maximises the limit; that rule would return `K1MIN` every time.
+
+Nor is the field length limited weight simply the limit evaluated at `K1MIN`.
+That looked promising on TEST_3, where 0.84 gives 78887 against a reported
+79127, but TEST_2 gives 77383 against a reported 81079 and TEST_1 gives 81592
+against 84828. The agreement on TEST_3 is a coincidence.
+
+Since the limit only falls as V1/VR rises, whatever sets it has to be a floor
+pushing it up from below, and the obvious candidate is V1 not being allowed
+below Vmcg — which is the constraint behind printed code 9, exactly TEST_4's
+second limitation code. It does not check out arithmetically yet: TEST_3
+reports V1 = 120.985 and VR = 139.452, whose quotient is 0.8676 rather than
+the reported 0.8598, and TEST_2 is out by a similar margin in the same
+direction. Either the printed V1 has a floor applied after the ratio, or the
+ratio belongs to a different weight than the printed speeds.
+
 ## Pressure altitude: `qnhpat_`
 
 `qnhpat_(pressure, elevation)` returns the pressure altitude and is a plain
@@ -1056,12 +1099,17 @@ the -9999916.11 seen above is a computed margin, not a marker.
   what the last half percent on the refined runways is made of — that claim is
   withdrawn, since groups 17 to 22 take no input the case and the arguments do
   not already account for.
-- How the original converges V1/VR. This is now the largest thing between the
-  engine and the original's own answers: with the traced ratios the
-  accelerate-stop solve reproduces the reported maximum take-off weight to a
-  third of a percent on every fixture where it binds, and with the engine's
-  own ratios it is out by up to 13000 kg. The four converged values follow no
-  pattern that could be fitted.
+- What sets V1/VR. This is the largest thing between the engine and the
+  original's own answers: with the traced ratios the accelerate-stop solve
+  reproduces the reported maximum take-off weight to a third of a percent on
+  every fixture where it binds, and with the engine's own ratios it is out by
+  up to 13000 kg. It is not the weight-maximising choice and not `K1MIN`; a
+  floor from Vmcg is the standing candidate and does not yet reconcile with
+  the printed speeds. `sidtsa_`, the largest of the four routines that write
+  the V1 bounds, has not been read.
+- Which weight the reported field length limited weight is. It is not the
+  accelerate-stop solve, which lands on the maximum take-off weight, and not
+  that solve at `K1MIN` either.
 - How V2/Vs is converged. `biroot_` drives it against the first segment
   gradient target, which is read, but the engine still adds a fitted offset to
   `POPT(8)` instead.

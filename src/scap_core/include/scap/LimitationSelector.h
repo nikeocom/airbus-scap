@@ -75,11 +75,22 @@ constexpr float ScreenHeight15FtMetres = 4.57200003f;
 constexpr float ScreenHeight20FtMetres = 6.09600019f;
 constexpr float ScreenHeightCompareEps = 1.0e-8f;
 
+// 35 ft in metres, the incota_ literal at GOT-0x34e0. When a local integer is
+// 10 or 11, incota_ raises a smaller bound up to this floor.
+constexpr float ScreenHeight35FtMetres = 10.6680002f;
+
 // Metres to add to the obstacle clearance, given the TOD screen height in
-// feet (POPT(9)). The 35 ft base and the extra 0.05 m that make the dumped
-// limits 10.718 and 16.814 are not produced here: those come from a block
-// offset incota_ adds afterwards.
+// feet (POPT(9)). The 10.718 m base those extras sit on is obstta_+0x25c,
+// which incota_ adds afterwards; it is not produced here.
 float obstacleClearanceExtraMetres(float screenHeightFt);
+
+// sidtsa_ maps POPT(10) of 15 ft or 35 ft onto seobta_(2) or seobta_(3),
+// which stores that integer in takopt_$INDOBS. Any other height is left
+// unset, matching the original which only calls seobta_ on those two hits.
+constexpr int ObstacleClearanceIndobs15Ft = 2;
+constexpr int ObstacleClearanceIndobs35Ft = 3;
+
+int obstacleClearanceIndobs(float clearanceHeightFt);
 
 // The seed selectLimitations wants: the obstacle the report writer's scan turns
 // up. The band holds one entry per obstacle in the deck from

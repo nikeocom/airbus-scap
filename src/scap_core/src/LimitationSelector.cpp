@@ -138,4 +138,17 @@ float obstacleClearanceExtraMetres(float screenHeightFt)
     return 0.0f;
 }
 
+int obstacleClearanceIndobs(float clearanceHeightFt)
+{
+    // sidtsa_ converts POPT(10) through cofsun_(3, …) and equasa_ against
+    // the integers 15 and 35. The decks store those two values in feet, so
+    // the compare is on the whole-foot number, not on a metre conversion.
+    const int feet = static_cast<int>(std::lround(clearanceHeightFt));
+    if (feet == 15)
+        return ObstacleClearanceIndobs15Ft;
+    if (feet == 35)
+        return ObstacleClearanceIndobs35Ft;
+    return 0;
+}
+
 } // namespace scap

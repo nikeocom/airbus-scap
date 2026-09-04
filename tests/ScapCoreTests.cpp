@@ -1178,19 +1178,24 @@ TEST_CASE(picksTheObstacleTheReportLeadsWith)
 TEST_CASE(addsTwentyFeetWhenTheScreenIsFifteen)
 {
     // incota_$Z15FT / $M20FT, replayed against the obstacle-band limits dumped
-    // from siopta_$TABOPT. The 35 ft literal next to the test and a 0.05 m
-    // additive that incota_ reads from a block make the two bounds; this only
-    // owns the extra that flips with POPT(9).
-    constexpr float feet35M = 10.6680002f;
-    constexpr float additiveM = 0.05f;
+    // from siopta_$TABOPT. obstta_+0x25c is 10.718 m on these decks (35 ft
+    // plus 0.05 m); this only owns the extra that flips with POPT(9).
+    constexpr float baseM = 10.718f;
     QCOMPARE(scap::obstacleClearanceExtraMetres(35.0f), 0.0f);
     QCOMPARE(scap::obstacleClearanceExtraMetres(15.0f), scap::ScreenHeight20FtMetres);
-    QVERIFY(std::fabs(feet35M + additiveM + scap::obstacleClearanceExtraMetres(35.0f)
-                      - 10.718f)
+    QVERIFY(std::fabs(scap::ScreenHeight35FtMetres - 10.668f) < 1e-4f);
+    QVERIFY(std::fabs(baseM + scap::obstacleClearanceExtraMetres(35.0f) - 10.718f)
             < 1e-4f);
-    QVERIFY(std::fabs(feet35M + additiveM + scap::obstacleClearanceExtraMetres(15.0f)
-                      - 16.814f)
+    QVERIFY(std::fabs(baseM + scap::obstacleClearanceExtraMetres(15.0f) - 16.814f)
             < 1e-4f);
+}
+
+TEST_CASE(mapsPopt10OntoIndobs)
+{
+    // sidtsa_ / seobta_: 15 ft -> 2, 35 ft -> 3, anything else left unset.
+    QCOMPARE(scap::obstacleClearanceIndobs(15.0f), scap::ObstacleClearanceIndobs15Ft);
+    QCOMPARE(scap::obstacleClearanceIndobs(35.0f), scap::ObstacleClearanceIndobs35Ft);
+    QCOMPARE(scap::obstacleClearanceIndobs(0.0f), 0);
 }
 
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)

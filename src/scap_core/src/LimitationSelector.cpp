@@ -125,4 +125,17 @@ int reportedLimitationCode(int constraint)
     return printedCode[constraint];
 }
 
+float obstacleClearanceExtraMetres(float screenHeightFt)
+{
+    // incota_ subtracts Z15FT from the screen height gshepe_ returned, takes
+    // fabs, and compares to 1e-8. On a 15 ft screen that difference is zero
+    // and M20FT is loaded; otherwise the extra is the neighbouring zero
+    // literal. POPT(9) is in feet, gshepe_ hands metres, 0.3048 is the factor
+    // that makes 15 ft bit-identical to Z15FT in single precision.
+    const float screenM = toSingle(screenHeightFt * 0.3048f);
+    if (std::fabs(screenM - ScreenHeight15FtMetres) < ScreenHeightCompareEps)
+        return ScreenHeight20FtMetres;
+    return 0.0f;
+}
+
 } // namespace scap

@@ -16,6 +16,7 @@ const StaticFieldMapping kTakeoffMappings[] = {
     {"POPT", 3, "V1VRMN", "V1/VR minimum"},
     {"POPT", 4, "V1VRMX", "V1/VR maximum"},
     {"POPT", 8, "V2VSMN", "V2/VS fixed or minimum ratio"},
+    {"POPT", 9, "RESCHE", "Screen height (TOD)"},
     {"POPT", 24, "AIWEMX", "Maximum computation weight"},
     {"POPT", 28, "V2VSMN", "V2/VS minimum"},
     {"POPT", 29, "V2VSMX", "V2/VS maximum"},

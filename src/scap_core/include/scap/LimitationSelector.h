@@ -67,6 +67,20 @@ int reportedLimitationCode(int constraint);
 // constraints from the variable-length obstacle list.
 inline constexpr int FirstObstacleConstraint = 45;
 
+// incota_$Z15FT and incota_$M20FT, metres. incota_ asks gshepe_ for the TOD
+// screen height and, when that height is 15 ft, adds 20 ft to the obstacle
+// clearance it files. The 15 ft screen is POPT(9) on a wet or contaminated
+// runway; dry decks put 35 ft there and the extra is zero.
+constexpr float ScreenHeight15FtMetres = 4.57200003f;
+constexpr float ScreenHeight20FtMetres = 6.09600019f;
+constexpr float ScreenHeightCompareEps = 1.0e-8f;
+
+// Metres to add to the obstacle clearance, given the TOD screen height in
+// feet (POPT(9)). The 35 ft base and the extra 0.05 m that make the dumped
+// limits 10.718 and 16.814 are not produced here: those come from a block
+// offset incota_ adds afterwards.
+float obstacleClearanceExtraMetres(float screenHeightFt);
+
 // The seed selectLimitations wants: the obstacle the report writer's scan turns
 // up. The band holds one entry per obstacle in the deck from
 // FirstObstacleConstraint on, and the scan takes the tightest of them, measured

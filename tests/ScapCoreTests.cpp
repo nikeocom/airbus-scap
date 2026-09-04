@@ -1175,6 +1175,24 @@ TEST_CASE(picksTheObstacleTheReportLeadsWith)
     QCOMPARE(scap::reportedLimitationCode(48), 19);
 }
 
+TEST_CASE(addsTwentyFeetWhenTheScreenIsFifteen)
+{
+    // incota_$Z15FT / $M20FT, replayed against the obstacle-band limits dumped
+    // from siopta_$TABOPT. The 35 ft literal next to the test and a 0.05 m
+    // additive that incota_ reads from a block make the two bounds; this only
+    // owns the extra that flips with POPT(9).
+    constexpr float feet35M = 10.6680002f;
+    constexpr float additiveM = 0.05f;
+    QCOMPARE(scap::obstacleClearanceExtraMetres(35.0f), 0.0f);
+    QCOMPARE(scap::obstacleClearanceExtraMetres(15.0f), scap::ScreenHeight20FtMetres);
+    QVERIFY(std::fabs(feet35M + additiveM + scap::obstacleClearanceExtraMetres(35.0f)
+                      - 10.718f)
+            < 1e-4f);
+    QVERIFY(std::fabs(feet35M + additiveM + scap::obstacleClearanceExtraMetres(15.0f)
+                      - 16.814f)
+            < 1e-4f);
+}
+
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)
 {
     scap::BrakeEnergySolver solver;

@@ -1203,24 +1203,77 @@ why 35 looked like Mach 0.35.
 becomes the obstacle bound. It calls `gshepe_` ("get screen height") for the
 height in metres, subtracts `incota_$Z15FT` (4.572 m), and if the absolute
 difference is under 1e-8 it loads `incota_$M20FT` (6.096 m, 20 ft); otherwise
-it loads a neighbouring zero. It then adds a base from offset 0x25c of the
-block behind GOT 0x2f98 — the same block `scapta_` uses for the obstacle
+it loads a neighbouring zero. It then adds a base from offset 0x25c of
+`obstta_` (GOT 0x2f98) — the same block `scapta_` uses for the obstacle
 index — and files the result at 0xac of GOT 0x34c4, one word per obstacle.
 
 The two dumped limits are that sum in single precision:
 
-    10.668 m (35 ft) + 0.05 m           = 10.718   TEST_1, screen 35 ft
-    10.668 m (35 ft) + 6.096 m + 0.05 m = 16.814   TEST_2/3/4, screen 15 ft
+    10.718 m                            = 10.718   TEST_1, screen 35 ft
+    10.718 m + 6.096 m                  = 16.814   TEST_2/3/4, screen 15 ft
 
-The 0.05 m is the additive that makes both bounds, not a named static of
-`incota_`; it comes in with the 0x25c base. The 20 ft extra is the whole
-difference between a 15 ft screen and a 35 ft screen, added onto a 35 ft
-obstacle clearance so the net path, which starts 20 ft lower, is held to the
-same obstacle.
+`obstta_+0x25c` is 10.718 m on these decks (35 ft plus 0.05 m), not a 0.05 m
+slot of its own. The 20 ft extra is the whole difference between a 15 ft
+screen and a 35 ft screen, added onto that base so the net path, which starts
+20 ft lower, is held to the same obstacle.
 
-TLO spelled this as an enum `*OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35`. SCAP
-does not; it stores the feet in `POPT(9)` and `incota_` tests them against
-15 ft. `POPT(10)` is 35 in every deck we have and is still unread.
+TLO spelled a related choice as an enum `*OBSTACLE CLEARANCE (1=NORM 2=15 FT
+3=35`. SCAP keeps that as a second slot, not as `POPT(9)`. `POPT(9)` is only
+the TOD screen; `incota_` tests it against 15 ft and adds 20 ft when it matches.
+`POPT(10)` is the 15/35 ft obstacle-clearance choice, and it is always 35 on
+the decks we have.
+
+### `POPT(10)` is the obstacle-clearance enum, and `obstta_+0x25c` is the metres base
+
+`sshepe_` and `gshepe_` hold two screen heights in the block behind GOT 0x3460.
+Selector 0 reads and writes offset 0x248 (defaults at 0x48); selector 1 uses
+offset 0x244 (defaults at 0x4c). A flag at GOT 0x3214 offset 0x20 bit 0 chooses
+the user pair over the defaults. `incota_` calls `gshepe_(1, …)` with
+`LITPACK_79 = 1`, so it is the selector-1 slot.
+
+`sidtsa_` fills those two slots from two different sources. After converting
+`POPT(9)` at offset +0x20 of the POPT block it calls `sshepe_(1, metres)`, which
+is the TOD screen `incota_` later reads. It then calls `gehere_(1, …)` into
+`sshepe_(0, …)`, which is `regul_$HEITAB(1)`, not `POPT(10)`.
+
+`POPT(10)` is the next word, at +0x24. `sidtsa_` converts it, then `equasa_`
+against 15 and 35, and calls `seobta_(2)` or `seobta_(3)`. `seobta_` stores
+that integer in `takopt_$INDOBS` if it is 1, 2 or 3 — TLO's obstacle-clearance
+enum, with 15 ft → 2 and 35 ft → 3. Every runnable deck has `POPT(10) = 35`,
+so they all file INDOBS = 3.
+
+The 0.05 m previously attributed to `obstta_+0x25c` was a misreading of
+`incota_`. After `gshepe_` returns, `incota_` subtracts `Z15FT`, compares the
+absolute difference to 1e-8, and **loads a fresh extra**: `M20FT` on a 15 ft
+screen, or the neighbouring zero literal `_2il0floatpacket.71` otherwise. That
+extra is what sits in `st(0)` when it executes `fadds 0x25c` of `obstta_`
+(GOT 0x2f98). The screen-height metres are not added. The two dumped limits
+are therefore
+
+    obstta_+0x25c                               = 10.718   TEST_1, extra 0
+    obstta_+0x25c + 6.096 m                     = 16.814   TEST_2/3/4
+
+so `0x25c` itself is 10.718 m on these decks — 35 ft plus 0.05 m — and not
+the 0.05 m term on its own. A neighbouring literal at GOT−0x34e0 is exactly
+10.668 m (35 ft); when a local integer is 10 or 11, `incota_` raises a smaller
+result up to that floor. 10.718 sits above the floor, so the clamp is not
+what produces the dump.
+
+`ind5ta_` is the routine that writes the pair. It calls `gemrre_(5, obstta_+0x25c)`
+and `gemrre_(7, obstta_+0x260)` (or 4 and 6 when its first argument is 1).
+`gemrre_` is a 1-based read of `regul_$MARTAB`, a 32-word metre table. When
+`takopt_$INDOBS` is 2 or 3, `ind5ta_` then converts 15 ft or 35 ft through
+`cotsun_(3, …)` and **adds that onto `0x25c` into `0x260`**, leaving `0x25c`
+unchanged. `POPT(10)` therefore configures the neighbouring height, not the
+slot `incota_` adds. Who first puts 10.718 m into `MARTAB(5)` / `0x25c` is
+still unread: `setrre_` fills `MARTAB` from the aircraft file through
+`genlaf_` / `slaire_` and then overwrites `MARTAB(5)` with a 15.0 literal
+before a `cotsun_` pass, which cannot be the 10.718 without a later write.
+
+Re-check: `python3 scripts/callgraph.py body gshepe_`, `sshepe_`, `seobta_`,
+`ind5ta_`, `gemrre_`. `nm` names `obstta_`, `takopt_$INDOBS`, `regul_$MARTAB`,
+`regul_$HEITAB`. The `POPT(9)` / `POPT(10)` offsets in `sidtsa_` are +0x20 and
++0x24 from the POPT base (1-based indices 9 and 10).
 
 ### Slots 7, 8 and 17 are the minimum control speeds, and they name Vmca twice
 
@@ -1248,15 +1301,25 @@ it is one disagreement and not two. The ISA deviation that lookup computes,
 34.84 C, is also exactly the 34.84305 the traced `cvmcpe_` is handed, so the
 atmosphere underneath agrees with the original to five figures.
 
-Vmcg is the piece with no source. It is not in the bank — every speed group
-there moves 10 to 15 m/s across twenty tonnes, so they are all take-off speeds
-rather than control speeds — and the A320-214 `.tod` carries `FPVMCA` and no
-ground equivalent. Other aircraft in `Data` name labels like `KPVMCG1TB1` and
+Vmcg is the piece with no source in the bank. Every speed group there moves
+10 to 15 m/s across twenty tonnes, so they are all take-off speeds rather than
+control speeds, and the A320-214 `.tod` carries `FPVMCA` and no ground
+equivalent. Other aircraft in `Data` name labels like `KPVMCG1TB1` and
 `KPVMCGRWY` in their comments, so the quantity exists in the format, just not in
 this aeroplane's file. Vmcg over Vmca comes out 0.98034, 0.98176, 0.98042 and
 0.98049 across the four, close to a constant but not one. The same TAP wrapper
 that names the clearance choice also names Vmcg as an aircraft-file quantity
 with a coefficient and an additive, not as a derived fraction of Vmca.
+
+The library's own getter is `gvmcre_`, called from `limits_`. It is a thin
+wrapper: it writes 0 into one output and then falls into `regul_` for unit
+conversion. The value `cvmcpe_` actually asks for comes from `gdvmpe_`, which
+starts at 0, substitutes 3.5 when `gatyaf_` says the aircraft type is 2, and
+otherwise, when `codeam_+0x50` is 1, calls `genvaf_(10, 87, 1, dest)` — an
+aircraft-file lookup. `perfos_$CHVMCG` is an integer flag `svmcpe_` stores,
+not the speed in knots. The 3.5 fallback and the `genvaf_` keys are from the
+disassembly; they have not been traced against a fixture, so they are the
+path, not yet the number.
 
 ### `siopta_` drives the march, and halves the step to refine
 
@@ -1712,10 +1775,14 @@ The TLO input in his Appendix C1 has
 
     *OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35
 
-which is the same quantity as SCAP's `POPT(9)`, except TLO stores an enum and
-SCAP stores the screen height in feet. TEST_1 puts 35 there, the wet decks put
-15, and `incota_` turns that into the two obstacle limits 10.718 m and
-16.814 m. The TLO name was the hint; the slot and the extra 20 ft are from the
+TLO stores one enum; SCAP splits the same idea across two POPT words.
+`POPT(9)` is the TOD screen height in feet (`RESCHE`), 35 dry / 15 wet, and
+`incota_` adds 20 ft to the obstacle bound when that screen is 15 ft.
+`POPT(10)` is the 15/35 ft obstacle-clearance choice: `sidtsa_` maps those
+two numbers onto `seobta_(2)` / `seobta_(3)`, which file `takopt_$INDOBS`.
+Every fixture we can run has `POPT(10) = 35`, so they all take INDOBS = 3,
+and the dumped limits 10.718 m / 16.814 m differ only by the `POPT(9)` extra.
+The TLO name was the hint; the two slots and the extra 20 ft are from the
 library.
 
 The same appendix lists
@@ -1826,15 +1893,18 @@ weight march. The sources were not published with it.
 - Where Vmcg comes from. The constraint vectors give it on four fixtures
   (107.302, 105.142, 107.210 and 105.714 kt) and it is not in the bank, not in
   the A320-214 `.tod`, and not a fixed ratio of Vmca, though 0.980 is close.
-  Other aeroplanes' files mention `KPVMCG1TB1` and `KPVMCGRWY`. A TLO deck
-  names `*COEF. VMCG` and `*ADD. VMCG` as a scale and offset on a value the
-  aircraft file already holds, which is why a fitted ratio cannot be the
-  source. The encrypted `.clsd` is still the place left to look; the TLO names
-  have not been walked back into SCAP's COMMON yet.
+  `cvmcpe_` asks `gdvmpe_`, which is either 0, a 3.5 fallback on aircraft
+  type 2, or `genvaf_(10, 87, 1)` from the aircraft file when
+  `codeam_+0x50` is 1. That path has not been traced, so the keys are known
+  and the number is not. Other aeroplanes' files mention `KPVMCG1TB1` and
+  `KPVMCGRWY`. A TLO deck names `*COEF. VMCG` and `*ADD. VMCG` as a scale and
+  offset on that aircraft-file value.
 - Which clearance rule gives TEST_1 an obstacle limit of -10.7180 where the
-  other three get -16.8140. Settled as `POPT(9)` / `incota_`: 15 ft screen
-  adds 20 ft to a 35 ft base. What still sits unread is the 0.05 m additive
-  at GOT 0x2f98 offset 0x25c, and what `POPT(10)` (always 35) is.
+  other three get -16.8140. Settled as two POPT words: `POPT(9)` / `gshepe_(1)`
+  adds 20 ft on a 15 ft screen, and `obstta_+0x25c` is the 10.718 m base
+  `incota_` adds (35 ft + 0.05 m on these decks). `POPT(10)` is the TLO
+  obstacle-clearance enum, filed as `takopt_$INDOBS` (35 → 3). What still sits
+  unread is who first writes 10.718 m into `obstta_+0x25c` / `regul_$MARTAB(5)`.
 - Which constraint actually binds. The table that turns a constraint into a
   printed code is settled, but the engine still guesses which two constraints
   to feed it rather than ranking them, because the margin vector it would rank

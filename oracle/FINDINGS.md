@@ -1311,15 +1311,49 @@ this aeroplane's file. Vmcg over Vmca comes out 0.98034, 0.98176, 0.98042 and
 that names the clearance choice also names Vmcg as an aircraft-file quantity
 with a coefficient and an additive, not as a derived fraction of Vmca.
 
-The library's own getter is `gvmcre_`, called from `limits_`. It is a thin
-wrapper: it writes 0 into one output and then falls into `regul_` for unit
-conversion. The value `cvmcpe_` actually asks for comes from `gdvmpe_`, which
-starts at 0, substitutes 3.5 when `gatyaf_` says the aircraft type is 2, and
-otherwise, when `codeam_+0x50` is 1, calls `genvaf_(10, 87, 1, dest)` — an
-aircraft-file lookup. `perfos_$CHVMCG` is an integer flag `svmcpe_` stores,
-not the speed in knots. The 3.5 fallback and the `genvaf_` keys are from the
-disassembly; they have not been traced against a fixture, so they are the
-path, not yet the number.
+`cvmcpe_` is the calculator for both speeds. `gvmcpe_` is a four-argument
+forwarder onto it. The first argument is an integer mode: `cv2mpe_` passes 4,
+`gidtsa_` passes 6 on its first call and stores the result in `toutns_`.
+`ame2gl_` maps those modes onto a 1..4 EDAS selector when `codeam_+0x2a8` is 1:
+
+    mode 4 or 8  → ame2gl 2
+    mode 6 or 9  → ame2gl 3
+    mode 10 or 11 → ame2gl 4
+
+`FPVMCA` is titled "MINIMUM CONTROL SPEED IN THE AIR", which is the mode-4
+path our engine already reads. There is no `FPVMCG` on this aeroplane; mode 6
+is the ground counterpart and has to come from the other branch of `cvmcpe_`.
+
+That other branch, taken when `codeam_+0x2a8` is not 1, does not use `FPVMCA`.
+It builds a base from aircraft-file table 10 (`inneaf_(10, …)` when a local
+kind is 6, `insnaf_(10, …)` when it is 7, else zero), converts with
+`cotsun_(7, …)`, and then **adds three increments**:
+
+    Vmc = cotsun(table10) + gdvmpe_ + gdvupe_ + gdvnpe_ + gdsppe_
+
+`gdvmpe_` starts at 0 and, if its first argument has bit 0 set, either
+substitutes 3.5 when `gatyaf_` / `airfil_$AITYPE` is 2 or calls
+`genvaf_(10, 87, 1, dest)`. `cvmcpe_` leaves that bit clear, so from this
+caller `gdvmpe_` is always 0 — the `genvaf_` path is not how these fixtures
+get Vmcg. `gdvupe_` is 0 unless `codeam_+0x23c` is 1 and `co67pe_` is 2, in
+which case it interpolates OCTOBASE table 481 (modes 6 and 9) or 482
+(modes 1, 10, 11) through `inneaf_`. `gdvnpe_` is 0 unless its enable bit and
+`codeam_+0x70` are set, then `insnaf_` against the runway from `grwiru_`.
+`gdsppe_` is 0 unless `getfsp_` says the spoiler type is 2, 3 or 4, then
+table 10 item 267.
+
+The 0.17% by which our `FPVMCA` lookup sits above the slots' Vmca is therefore
+the same family of increments, not a second Vmca table. The mode-6 Vmcg still
+needs a traced run of `cvmcpe_` / `gdvupe_` to see which of those terms is
+live on A320-214.
+
+`perfos_$CHVMCG` is an integer flag `svmcpe_` stores, not the speed in knots.
+`gvmcre_` is a different getter used from `limits_`; it writes 0 and falls
+into `regul_` for units.
+
+Re-check: `python3 scripts/callgraph.py body cvmcpe_`, `gdvupe_`, `gvmcpe_`.
+`gidtsa_` at 0x29733e calls `gvmcpe_` with `GOT-0x69bc = 6`. The `.tod` title
+on `FPVMCA` is in `Data/ae214g02.tod`.
 
 ### `siopta_` drives the march, and halves the step to refine
 
@@ -1891,14 +1925,12 @@ weight march. The sources were not published with it.
   code — `scapta_`'s table is — so the two questions are now separate, and only
   the meaning of the entries themselves is left.
 - Where Vmcg comes from. The constraint vectors give it on four fixtures
-  (107.302, 105.142, 107.210 and 105.714 kt) and it is not in the bank, not in
-  the A320-214 `.tod`, and not a fixed ratio of Vmca, though 0.980 is close.
-  `cvmcpe_` asks `gdvmpe_`, which is either 0, a 3.5 fallback on aircraft
-  type 2, or `genvaf_(10, 87, 1)` from the aircraft file when
-  `codeam_+0x50` is 1. That path has not been traced, so the keys are known
-  and the number is not. Other aeroplanes' files mention `KPVMCG1TB1` and
-  `KPVMCGRWY`. A TLO deck names `*COEF. VMCG` and `*ADD. VMCG` as a scale and
-  offset on that aircraft-file value.
+  (107.302, 105.142, 107.210 and 105.714 kt). `cvmcpe_` computes both Vmca
+  (mode 4, `FPVMCA` / ame2gl 2) and Vmcg (mode 6, ame2gl 3) as a table-10
+  base plus `gdvmpe_` + `gdvupe_` + `gdvnpe_` + `gdsppe_`. From `cvmcpe_`
+  itself `gdvmpe_` is stuck at 0. The other three increments default to 0
+  and light only on `codeam_` flags that have not been traced, so the
+  A320-214 number is still unread. There is no `FPVMCG` in this `.tod`.
 - Which clearance rule gives TEST_1 an obstacle limit of -10.7180 where the
   other three get -16.8140. Settled as two POPT words: `POPT(9)` / `gshepe_(1)`
   adds 20 ft on a 15 ft screen, and `obstta_+0x25c` is the 10.718 m base

@@ -1116,8 +1116,10 @@ nothing for the ground one.
 
 Nor is it a fixed speed. Taking each fixture's printed VR times its printed
 ratio gives 155.3, 146.4, 119.9 and 109.9 kt, which tracks VR rather than
-sitting at a floor. So the missing piece is a Vmcg that varies with the case,
-and finding where the original gets it is the next thing worth doing.
+sitting at a floor. So the missing piece is a Vmcg that varies with the case.
+Where it comes from is still open, but the constraint vectors now give its
+value on four fixtures — see the slot reading below — which is enough to test a
+candidate source against.
 
 ### The limitation codes check out end to end against live margins
 
@@ -1144,6 +1146,83 @@ the table turns those into 6 then 9. The report prints
 So the whole chain — margins, relative margins, priority order, translation
 table — reproduces the golden codes when it is fed the original's margins. The
 selector is not what is wrong in the engine; the margins it is fed are.
+
+### The obstacle band is the seed, and the chain then matches every fixture
+
+TEST_4 was the easy case, because nothing about an obstacle binds there. On the
+three decks under `DLL test` the report's first code is 19, obstacle clearance,
+and the priority walk cannot produce it: `RankedConstraintCount` is 43 and the
+obstacle band starts at 45. Those entries reach the report through
+`selectLimitations`'s seed, and the seed had never been pinned down.
+
+Dumping all 96 entries of both vectors at `balota_` shows the band populated
+one slot per obstacle in the deck, starting at 45:
+
+| fixture | obstacles in deck | populated slots | relative margins |
+| --- | ---: | --- | --- |
+| DLL TEST_1 | 1 | 45 | 0.00143 |
+| DLL TEST_2 | 2 | 45, 46 | 0.0308, 0.0000026 |
+| DLL TEST_3 | 2 | 45, 46 | 0.00086, 1.43 |
+| EXE TEST_4 | 4 | 45–48 | 7.35, 7.99, 8.19, 9.28 |
+
+`OBSD(1)` is 4 in TEST_4's deck and four slots are filled, so the band's length
+is the obstacle count rather than anything fixed. The tightest slot is the one
+the earlier work found reported: 45 on TEST_1, 46 on TEST_2 — and 46 is the
+tighter of that fixture's two by four orders of magnitude.
+
+The seed is therefore the tightest populated obstacle, taken when its relative
+margin is within the close threshold of 0.01. It is not gated on the active
+threshold: TEST_1's obstacle sits at 0.00143, above 0.001, and is still printed
+first. TEST_4's nearest obstacle is at 7.35, far outside, and no 19 is printed
+there. With that one rule added, the chain reproduces both printed codes on all
+four fixtures:
+
+| fixture | seed | active list | our codes | printed |
+| --- | ---: | --- | --- | --- |
+| DLL TEST_1 | 45 | 45, 15 | 19, 12 | 19, 12 |
+| DLL TEST_2 | 46 | 46, 13 | 19, 6 | 19, 6 |
+| DLL TEST_3 | 45 | 45, 13, 9 | 19, 6, 30 | 19, 6 |
+| EXE TEST_4 | — | 13, 17, 7 | 6, 9, 13 | 6, 9 |
+
+The obstacle limits are worth a note of their own: every obstacle slot on
+TEST_2, TEST_3 and TEST_4 has the same limit of -16.8140, while TEST_1's is
+-10.7180, and 10.668 m is 35 ft. So the limit is the required clearance and
+TEST_1 is being held to a different one from the rest. Which rule selects it is
+not read yet.
+
+### Slots 7, 8 and 17 are the minimum control speeds, and they name Vmca twice
+
+Reading the same vectors as speeds settles what three more slots are, and does
+it redundantly enough to be sure. Taking limit as value minus margin and
+converting to knots:
+
+| fixture | slot 7 limit | implied Vmca | slot 8 limit | implied Vmca | slot 17 limit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DLL TEST_1 | 114.927 | 109.454 | 120.399 | 109.453 | 107.302 |
+| DLL TEST_2 | 112.452 | 107.097 | 117.806 | 107.096 | 105.142 |
+| DLL TEST_3 | 114.820 | 109.353 | 120.287 | 109.352 | 107.210 |
+| EXE TEST_4 | 113.210 | 107.819 | 118.600 | 107.818 | 105.714 |
+
+Slot 7 divided by 1.05 and slot 8 divided by 1.10 agree to three decimals on
+every fixture, which is the regulatory pair the engine already implements as
+`minVr = 1.05*Vmca` and `minV2 = 1.10*Vmca`. Both slots translate to printed
+code 13, "VR and V2 versus Vmca", so a many-to-one entry in `scapta_`'s table is
+confirmed from the physics rather than from the table dump. Slot 17 is Vef
+against Vmcg, matching its printed code 9.
+
+Our own `FPVMCA` lookup at TEST_4's conditions returns 108.000 kt against the
+107.819 the slots imply, 0.17% high, and the same 0.17% shows in both slots, so
+it is one disagreement and not two. The ISA deviation that lookup computes,
+34.84 C, is also exactly the 34.84305 the traced `cvmcpe_` is handed, so the
+atmosphere underneath agrees with the original to five figures.
+
+Vmcg is the piece with no source. It is not in the bank — every speed group
+there moves 10 to 15 m/s across twenty tonnes, so they are all take-off speeds
+rather than control speeds — and the A320-214 `.tod` carries `FPVMCA` and no
+ground equivalent. Other aircraft in `Data` name labels like `KPVMCG1TB1` and
+`KPVMCGRWY` in their comments, so the quantity exists in the format, just not in
+this aeroplane's file. Vmcg over Vmca comes out 0.98034, 0.98176, 0.98042 and
+0.98049 across the four, close to a constant but not one.
 
 ### `siopta_` drives the march, and halves the step to refine
 
@@ -1655,6 +1734,13 @@ the -9999916.11 seen above is a computed margin, not a marker.
 - The remaining `calcta_` entries. Its index is not the printed limitation
   code — `scapta_`'s table is — so the two questions are now separate, and only
   the meaning of the entries themselves is left.
+- Where Vmcg comes from. The constraint vectors give it on four fixtures
+  (107.302, 105.142, 107.210 and 105.714 kt) and it is not in the bank, not in
+  the A320-214 `.tod`, and not a fixed ratio of Vmca, though 0.980 is close.
+  Other aeroplanes' files mention `KPVMCG1TB1` and `KPVMCGRWY`, so the encrypted
+  `.clsd` is the place left to look.
+- Which clearance rule gives TEST_1 an obstacle limit of -10.7180 where the
+  other three get -16.8140.
 - Which constraint actually binds. The table that turns a constraint into a
   printed code is settled, but the engine still guesses which two constraints
   to feed it rather than ranking them, because the margin vector it would rank

@@ -1187,9 +1187,40 @@ four fixtures:
 The obstacle limits are worth a note of their own: every obstacle slot on
 TEST_2, TEST_3 and TEST_4 has the same limit of -16.8140, while TEST_1's is
 -10.7180, and 10.668 m is 35 ft. So the limit is the required clearance and
-TEST_1 is being held to a different one from the rest. Which rule selects it is
-not read from the library yet. An outside TLO deck names the choice: see the
-next section but one.
+TEST_1 is being held to a different one from the rest. POPT(9) is that
+selector, and `incota_` is the routine that applies it.
+
+### POPT(9) is the TOD screen height, and `incota_` adds 20 ft when it is 15 ft
+
+Every runnable deck stores the screen height in feet in `POPT(9)`: 35 on
+TEST_1, 15 on TEST_2, TEST_3 and TEST_4. That is the LIM label `RESCHE`,
+"Screen height (TOD)", whose two values are `Std (35 dry / 15 other)` and
+`35ft`. Wet and contaminated runways take the 15 ft screen; dry takes 35. The
+engine had been reading the same slot as a Mach hint (`value / 100`), which is
+why 35 looked like Mach 0.35.
+
+`incota_`, called from `ouprta_` / `takopt_` / `tocata_`, is where that number
+becomes the obstacle bound. It calls `gshepe_` ("get screen height") for the
+height in metres, subtracts `incota_$Z15FT` (4.572 m), and if the absolute
+difference is under 1e-8 it loads `incota_$M20FT` (6.096 m, 20 ft); otherwise
+it loads a neighbouring zero. It then adds a base from offset 0x25c of the
+block behind GOT 0x2f98 — the same block `scapta_` uses for the obstacle
+index — and files the result at 0xac of GOT 0x34c4, one word per obstacle.
+
+The two dumped limits are that sum in single precision:
+
+    10.668 m (35 ft) + 0.05 m           = 10.718   TEST_1, screen 35 ft
+    10.668 m (35 ft) + 6.096 m + 0.05 m = 16.814   TEST_2/3/4, screen 15 ft
+
+The 0.05 m is the additive that makes both bounds, not a named static of
+`incota_`; it comes in with the 0x25c base. The 20 ft extra is the whole
+difference between a 15 ft screen and a 35 ft screen, added onto a 35 ft
+obstacle clearance so the net path, which starts 20 ft lower, is held to the
+same obstacle.
+
+TLO spelled this as an enum `*OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35`. SCAP
+does not; it stores the feet in `POPT(9)` and `incota_` tests them against
+15 ft. `POPT(10)` is 35 in every deck we have and is still unread.
 
 ### Slots 7, 8 and 17 are the minimum control speeds, and they name Vmca twice
 
@@ -1681,12 +1712,11 @@ The TLO input in his Appendix C1 has
 
     *OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35
 
-which is the missing selector for the obstacle band. TEST_1's limit of
--10.7180 m is 35 ft; TEST_2, TEST_3 and TEST_4 sit at -16.8140. So the
-difference between those fixtures is likely this switch, not a different
-physical model. The SCAP decks under `DLL test` and `EXE test` do not spell
-the field the same way; where SCAP stores the equivalent of that 1/2/3 is
-still unread.
+which is the same quantity as SCAP's `POPT(9)`, except TLO stores an enum and
+SCAP stores the screen height in feet. TEST_1 puts 35 there, the wet decks put
+15, and `incota_` turns that into the two obstacle limits 10.718 m and
+16.814 m. The TLO name was the hint; the slot and the extra 20 ft are from the
+library.
 
 The same appendix lists
 
@@ -1802,9 +1832,9 @@ weight march. The sources were not published with it.
   source. The encrypted `.clsd` is still the place left to look; the TLO names
   have not been walked back into SCAP's COMMON yet.
 - Which clearance rule gives TEST_1 an obstacle limit of -10.7180 where the
-  other three get -16.8140. A TLO deck names the switch,
-  `*OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35`, and 35 ft is TEST_1's limit.
-  Where the SCAP `.IN` stores the equivalent is unread.
+  other three get -16.8140. Settled as `POPT(9)` / `incota_`: 15 ft screen
+  adds 20 ft to a 35 ft base. What still sits unread is the 0.05 m additive
+  at GOT 0x2f98 offset 0x25c, and what `POPT(10)` (always 35) is.
 - Which constraint actually binds. The table that turns a constraint into a
   printed code is settled, but the engine still guesses which two constraints
   to feed it rather than ranking them, because the margin vector it would rank

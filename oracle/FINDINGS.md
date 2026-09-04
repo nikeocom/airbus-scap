@@ -1188,7 +1188,8 @@ The obstacle limits are worth a note of their own: every obstacle slot on
 TEST_2, TEST_3 and TEST_4 has the same limit of -16.8140, while TEST_1's is
 -10.7180, and 10.668 m is 35 ft. So the limit is the required clearance and
 TEST_1 is being held to a different one from the rest. Which rule selects it is
-not read yet.
+not read from the library yet. An outside TLO deck names the choice: see the
+next section but one.
 
 ### Slots 7, 8 and 17 are the minimum control speeds, and they name Vmca twice
 
@@ -1222,7 +1223,9 @@ rather than control speeds — and the A320-214 `.tod` carries `FPVMCA` and no
 ground equivalent. Other aircraft in `Data` name labels like `KPVMCG1TB1` and
 `KPVMCGRWY` in their comments, so the quantity exists in the format, just not in
 this aeroplane's file. Vmcg over Vmca comes out 0.98034, 0.98176, 0.98042 and
-0.98049 across the four, close to a constant but not one.
+0.98049 across the four, close to a constant but not one. The same TAP wrapper
+that names the clearance choice also names Vmcg as an aircraft-file quantity
+with a coefficient and an additive, not as a derived fraction of Vmca.
 
 ### `siopta_` drives the march, and halves the step to refine
 
@@ -1658,6 +1661,62 @@ slot `0x3378`. Its literal pool is only the markers: 1e10 and -1e10, 1e-10 and
 -1e-10, and zero. The 1e10 confirms the infeasible marker recorded further up;
 the -9999916.11 seen above is a computed margin, not a marker.
 
+## What a TAP student's OCTOPUS wrapper names, and what it does not
+
+João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
+Optimization* is the document people mean when they say a student was given the
+OCTOPUS sources. TAP handed him Fortran 95, about 230000 lines, which he built
+with Compaq Visual Fortran 6 as OCTOPUS 27.0.1. He then wrote a Visual Basic
+shell, TLP, that fills an input file, runs that binary as a black box, and
+parses the `.OUT` into RTOW charts. He says so himself: the internals were a
+long reading job, and the text that came out of it describes TLP, the databases,
+and the input and output files, not the solver.
+
+Nothing in it is a finding from `scap_octopus_linux.so`. Two things it names
+are worth keeping, because they match quantities the traces already hold and
+they give those quantities a name in the TLO deck, which is a different
+front-end of the same program.
+
+The TLO input in his Appendix C1 has
+
+    *OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35
+
+which is the missing selector for the obstacle band. TEST_1's limit of
+-10.7180 m is 35 ft; TEST_2, TEST_3 and TEST_4 sit at -16.8140. So the
+difference between those fixtures is likely this switch, not a different
+physical model. The SCAP decks under `DLL test` and `EXE test` do not spell
+the field the same way; where SCAP stores the equivalent of that 1/2/3 is
+still unread.
+
+The same appendix lists
+
+    *COEF. VMCG : 1.000
+    *ADD. VMCG  : 0.000
+
+and the matching pair for VMCA, VMU, ASD, TOD, TOR, FSG, SSG, FTO and tyre
+speed. That is a scale and an offset applied to a value the aircraft file
+already holds, which is why Vmcg over Vmca is close to 0.980 and never exactly
+that, and why no speed group in the `.pre` bank stands still with weight.
+Airbus' own performance notes, which the dissertation quotes, say Vmcg depends
+on engine thrust and pressure altitude. The place left to look is therefore
+the aircraft file — OCTOBASE / `.tod` / `.clsd` — not a fitted ratio, and the
+coefficient pair is how a caller would move it without changing the table.
+
+Two other names line up with the search we already have, without adding a
+mechanism. The TLO deck's takeoff-optimisation block has `*V1/VR CALCULATION
+MODE (1=FULL RANGE 2=` and `*OPTIMIZATION TYPE (1=POLYNOMIAL 2=FIRST`, and the
+dissertation quotes Airbus that the regulatory take-off weight is found by
+iterating V1/VR at a fixed V2/Vs and then V2/Vs at that V1/VR until successive
+answers agree. First principle integrates the equations; polynomial smooths the
+constraints and may start from the neural `.PRE`; Airbus recommends first
+principle for accurate work. Our fixtures behave like the first-principle,
+full-range path, which is why `dk1ta_` never runs and why the printed V1/VR
+pair is a band that usually shuts.
+
+What the dissertation does not contain is any of `siopta_`, `balota_`,
+`casnta_`, `molita_`, `scapta_`, the slot-to-code table, or the body of the
+weight march. The sources were not published with it.
+
 ## Still open
 
 - What `AFMLIM(2)` is, and which routine computes it.
@@ -1737,10 +1796,15 @@ the -9999916.11 seen above is a computed margin, not a marker.
 - Where Vmcg comes from. The constraint vectors give it on four fixtures
   (107.302, 105.142, 107.210 and 105.714 kt) and it is not in the bank, not in
   the A320-214 `.tod`, and not a fixed ratio of Vmca, though 0.980 is close.
-  Other aeroplanes' files mention `KPVMCG1TB1` and `KPVMCGRWY`, so the encrypted
-  `.clsd` is the place left to look.
+  Other aeroplanes' files mention `KPVMCG1TB1` and `KPVMCGRWY`. A TLO deck
+  names `*COEF. VMCG` and `*ADD. VMCG` as a scale and offset on a value the
+  aircraft file already holds, which is why a fitted ratio cannot be the
+  source. The encrypted `.clsd` is still the place left to look; the TLO names
+  have not been walked back into SCAP's COMMON yet.
 - Which clearance rule gives TEST_1 an obstacle limit of -10.7180 where the
-  other three get -16.8140.
+  other three get -16.8140. A TLO deck names the switch,
+  `*OBSTACLE CLEARANCE (1=NORM 2=15 FT 3=35`, and 35 ft is TEST_1's limit.
+  Where the SCAP `.IN` stores the equivalent is unread.
 - Which constraint actually binds. The table that turns a constraint into a
   printed code is settled, but the engine still guesses which two constraints
   to feed it rather than ranking them, because the margin vector it would rank

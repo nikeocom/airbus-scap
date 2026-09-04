@@ -26,6 +26,20 @@ float toSingle(double value)
     return static_cast<float>(value);
 }
 
+// How close one constraint sits to its bound, the way molita_ measures it. The
+// priority walk needs this per position and the obstacle scan needs it too, so
+// it lives here rather than inside either.
+double closeness(double margin, double bound, int position)
+{
+    if (std::fabs(bound) < SmallestUsableBound) {
+        return std::fabs(position == 11 ? toSingle(margin * ScaleAtPosition11)
+                                        : toSingle(margin / FallbackDivisor));
+    }
+    if (position == 39 || position == 41)
+        return std::fabs(toSingle(margin / FallbackDivisor));
+    return std::fabs(toSingle(margin / bound));
+}
+
 } // namespace
 
 std::vector<double> relativeMargins(const double *margins,
@@ -38,21 +52,31 @@ std::vector<double> relativeMargins(const double *margins,
 
     const int last = constraintCount < RankedConstraintCount ? constraintCount
                                                              : RankedConstraintCount;
-    for (int position = 1; position <= last; ++position) {
+    for (int position = 1; position <= last; ++position)
+        relative[position - 1] = closeness(margins[position - 1], bounds[position - 1], position);
+    return relative;
+}
+
+int obstacleSeed(const double *margins, const double *bounds, int constraintCount)
+{
+    if (margins == nullptr || bounds == nullptr)
+        return 0;
+
+    int tightest = 0;
+    double best = 0.0;
+    for (int position = FirstObstacleConstraint; position <= constraintCount; ++position) {
         const double margin = margins[position - 1];
         const double bound = bounds[position - 1];
-        double value = 0.0;
-        if (std::fabs(bound) < SmallestUsableBound) {
-            value = position == 11 ? toSingle(margin * ScaleAtPosition11)
-                                   : toSingle(margin / FallbackDivisor);
-        } else if (position == 39 || position == 41) {
-            value = toSingle(margin / FallbackDivisor);
-        } else {
-            value = toSingle(margin / bound);
+        // The band is as long as the deck has obstacles; the rest is untouched.
+        if (margin == 0.0 && bound == 0.0)
+            continue;
+        const double value = closeness(margin, bound, position);
+        if (tightest == 0 || value < best) {
+            tightest = position;
+            best = value;
         }
-        relative[position - 1] = std::fabs(value);
     }
-    return relative;
+    return tightest != 0 && best < CloseThreshold ? tightest : 0;
 }
 
 LimitationLists selectLimitations(const std::vector<double> &relativeMargin,

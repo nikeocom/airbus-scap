@@ -67,4 +67,17 @@ int reportedLimitationCode(int constraint);
 // constraints from the variable-length obstacle list.
 inline constexpr int FirstObstacleConstraint = 45;
 
+// The seed selectLimitations wants: the obstacle the report writer's scan turns
+// up. The band holds one entry per obstacle in the deck from
+// FirstObstacleConstraint on, and the scan takes the tightest of them, measured
+// the same way relativeMargins measures everything else. Unlike the priority
+// walk it is not held to the active threshold, only to the wider one for what
+// is merely near binding, so an obstacle a shade outside the active band still
+// leads the report. Returns 0 when no obstacle is near enough, or none is
+// populated.
+//
+// margins and bounds are 0-based arrays read as the 1-based constraint vector,
+// the same way relativeMargins reads them.
+int obstacleSeed(const double *margins, const double *bounds, int constraintCount);
+
 } // namespace scap

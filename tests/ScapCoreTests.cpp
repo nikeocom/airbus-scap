@@ -1121,6 +1121,60 @@ TEST_CASE(turnsTest4sOwnMarginsIntoItsPrintedCodes)
     QCOMPARE(scap::reportedLimitationCode(lists.active.at(1)), 9); // SECOND in TEST_4.OUT
 }
 
+TEST_CASE(picksTheObstacleTheReportLeadsWith)
+{
+    // The obstacle band of siopta_$TABOPT and siopta_$MARGIN, watched at the
+    // last balota_ call of each fixture the harness can run. The band is one
+    // entry per obstacle in the deck, so its length varies; TEST_4's deck
+    // declares OBSD(1) = 4 and fills four slots.
+    struct Band {
+        const char *fixture;
+        std::vector<double> values;
+        std::vector<double> margins;
+        int wantedSeed; // 0 when no obstacle is near enough to lead the report
+    };
+    const std::vector<Band> bands = {
+        {"DLL TEST_1", {-10.7333012}, {-0.0153007507}, 45},
+        {"DLL TEST_2", {-17.3310566, -16.814043}, {-0.517057419, -4.38690186e-05}, 46},
+        {"DLL TEST_3", {-16.8285351, -40.8467255}, {-0.0145359039, -24.0327263}, 45},
+        {"EXE TEST_4",
+         {-140.404846, -151.115402, -154.595566, -172.791092},
+         {-123.590851, -134.301407, -137.78157, -155.977097},
+         0},
+    };
+
+    for (const Band &band : bands) {
+        const int count = scap::FirstObstacleConstraint - 1
+            + static_cast<int>(band.values.size());
+        std::vector<double> margins(static_cast<std::size_t>(count), 0.0);
+        std::vector<double> bounds(static_cast<std::size_t>(count), 0.0);
+        for (std::size_t i = 0; i < band.values.size(); ++i) {
+            const std::size_t at = static_cast<std::size_t>(scap::FirstObstacleConstraint - 1) + i;
+            margins[at] = band.margins.at(i);
+            bounds[at] = static_cast<float>(band.values.at(i) - band.margins.at(i));
+        }
+        QCOMPARE(scap::obstacleSeed(margins.data(), bounds.data(), count), band.wantedSeed);
+    }
+
+    // TEST_1's obstacle is 0.00143 from its bound, outside the active threshold
+    // of 0.001, and the report still leads with it. So the scan is held only to
+    // the wider threshold, which is what separates it from the priority walk.
+    const std::vector<double> lone = {-0.0153007507};
+    const double loneBound = static_cast<float>(-10.7333012 + 0.0153007507);
+    std::vector<double> margins(scap::FirstObstacleConstraint, 0.0);
+    std::vector<double> bounds(scap::FirstObstacleConstraint, 0.0);
+    margins.back() = lone.front();
+    bounds.back() = loneBound;
+    QVERIFY(std::fabs(lone.front() / loneBound) > 0.001);
+    QCOMPARE(scap::obstacleSeed(margins.data(), bounds.data(), scap::FirstObstacleConstraint),
+             scap::FirstObstacleConstraint);
+
+    // Every obstacle prints the same code, which is why the report names the
+    // obstacle separately from the code.
+    QCOMPARE(scap::reportedLimitationCode(45), 19);
+    QCOMPARE(scap::reportedLimitationCode(48), 19);
+}
+
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)
 {
     scap::BrakeEnergySolver solver;

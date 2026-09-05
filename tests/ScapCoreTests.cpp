@@ -1177,17 +1177,16 @@ TEST_CASE(picksTheObstacleTheReportLeadsWith)
 
 TEST_CASE(addsTwentyFeetWhenTheScreenIsFifteen)
 {
-    // incota_$Z15FT / $M20FT, replayed against the obstacle-band limits dumped
-    // from siopta_$TABOPT. obstta_+0x25c is 10.718 m on these decks (35 ft
-    // plus 0.05 m); this only owns the extra that flips with POPT(9).
-    constexpr float baseM = 10.718f;
+    // incota_$Z15FT / $M20FT. After ind5ta_ the base at obstta_+0x25c is
+    // 10.668 m (35 ft). The filed TABOPT limits sit 0.05 m above extra+base;
+    // that 0.05 m is not produced here.
     QCOMPARE(scap::obstacleClearanceExtraMetres(35.0f), 0.0f);
     QCOMPARE(scap::obstacleClearanceExtraMetres(15.0f), scap::ScreenHeight20FtMetres);
     QVERIFY(std::fabs(scap::ScreenHeight35FtMetres - 10.668f) < 1e-4f);
-    QVERIFY(std::fabs(baseM + scap::obstacleClearanceExtraMetres(35.0f) - 10.718f)
-            < 1e-4f);
-    QVERIFY(std::fabs(baseM + scap::obstacleClearanceExtraMetres(15.0f) - 16.814f)
-            < 1e-4f);
+    QVERIFY(std::fabs(scap::ScreenHeight35FtMetres +
+                      scap::obstacleClearanceExtraMetres(35.0f) - 10.668f) < 1e-4f);
+    QVERIFY(std::fabs(scap::ScreenHeight35FtMetres +
+                      scap::obstacleClearanceExtraMetres(15.0f) - 16.764f) < 1e-4f);
 }
 
 TEST_CASE(mapsPopt10OntoIndobs)
@@ -1196,6 +1195,26 @@ TEST_CASE(mapsPopt10OntoIndobs)
     QCOMPARE(scap::obstacleClearanceIndobs(15.0f), scap::ObstacleClearanceIndobs15Ft);
     QCOMPARE(scap::obstacleClearanceIndobs(35.0f), scap::ObstacleClearanceIndobs35Ft);
     QCOMPARE(scap::obstacleClearanceIndobs(0.0f), 0);
+}
+
+TEST_CASE(replaysInd5taMartabPair)
+{
+    // Live MARTAB(4..7) and obstta_+0x25c / +0x260 leave dumps from
+    // vmcg1r.trace / vmcg4r.trace. INDOBS=3 always leaves 10.668 / 15.24,
+    // whether the second argument selected MARTAB 4/6 or 5/7.
+    const auto fromFourAndSix =
+        scap::obstacleHeightPair(1, scap::ObstacleClearanceIndobs35Ft);
+    QVERIFY(std::fabs(fromFourAndSix.primaryM - 10.668f) < 1e-5f);
+    QVERIFY(std::fabs(fromFourAndSix.secondaryM - 15.24f) < 1e-5f);
+
+    const auto fromFiveAndSeven =
+        scap::obstacleHeightPair(2, scap::ObstacleClearanceIndobs35Ft);
+    QVERIFY(std::fabs(fromFiveAndSeven.primaryM - 10.668f) < 1e-5f);
+    QVERIFY(std::fabs(fromFiveAndSeven.secondaryM - 15.24f) < 1e-5f);
+
+    const auto noOverwrite = scap::obstacleHeightPair(2, 0);
+    QVERIFY(std::fabs(noOverwrite.primaryM - scap::ScreenHeight15FtMetres) < 1e-6f);
+    QVERIFY(std::fabs(noOverwrite.secondaryM - scap::ScreenHeight30FtMetres) < 1e-6f);
 }
 
 TEST_CASE(reproducesCbeltaBrakeEnergySlots)

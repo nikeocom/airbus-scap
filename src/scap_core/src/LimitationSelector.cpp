@@ -151,4 +151,29 @@ int obstacleClearanceIndobs(float clearanceHeightFt)
     return 0;
 }
 
+ObstacleHeightPair obstacleHeightPair(int pairSelector, int indobs)
+{
+    // gemrre_ copies MARTAB(4,6) or MARTAB(5,7). After setrre_ those slots
+    // are 35/50 ft or 15/30 ft in metres. INDOBS 2/3 then overwrites the
+    // primary through cotsun_ and restores the same delta onto the secondary.
+    ObstacleHeightPair pair;
+    if (pairSelector == 1) {
+        pair.primaryM = ScreenHeight35FtMetres;
+        pair.secondaryM = ScreenHeight50FtMetres;
+    } else {
+        pair.primaryM = ScreenHeight15FtMetres;
+        pair.secondaryM = ScreenHeight30FtMetres;
+    }
+    if (indobs != ObstacleClearanceIndobs15Ft &&
+        indobs != ObstacleClearanceIndobs35Ft)
+        return pair;
+
+    const float delta = toSingle(pair.secondaryM - pair.primaryM);
+    pair.primaryM = (indobs == ObstacleClearanceIndobs35Ft)
+                        ? ScreenHeight35FtMetres
+                        : ScreenHeight15FtMetres;
+    pair.secondaryM = toSingle(delta + pair.primaryM);
+    return pair;
+}
+
 } // namespace scap

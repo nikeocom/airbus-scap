@@ -75,13 +75,18 @@ constexpr float ScreenHeight15FtMetres = 4.57200003f;
 constexpr float ScreenHeight20FtMetres = 6.09600019f;
 constexpr float ScreenHeightCompareEps = 1.0e-8f;
 
-// 35 ft in metres, the incota_ literal at GOT-0x34e0. When a local integer is
-// 10 or 11, incota_ raises a smaller bound up to this floor.
+// 35 ft in metres, the incota_ literal at GOT-0x34e0 and MARTAB(4) after
+// setrre_. When a local integer is 10 or 11, incota_ raises a smaller bound
+// up to this floor. ind5ta_ with INDOBS=3 leaves obstta_+0x25c at this value.
 constexpr float ScreenHeight35FtMetres = 10.6680002f;
 
+// MARTAB(7) and MARTAB(6) after setrre_, 30 ft and 50 ft in metres.
+constexpr float ScreenHeight30FtMetres = 9.14400005f;
+constexpr float ScreenHeight50FtMetres = 15.2399998f;
+
 // Metres to add to the obstacle clearance, given the TOD screen height in
-// feet (POPT(9)). The 10.718 m base those extras sit on is obstta_+0x25c,
-// which incota_ adds afterwards; it is not produced here.
+// feet (POPT(9)). incota_ then adds obstta_+0x25c, which ind5ta_ has set to
+// the 15/35 ft INDOBS choice (10.668 m on these decks).
 float obstacleClearanceExtraMetres(float screenHeightFt);
 
 // sidtsa_ maps POPT(10) of 15 ft or 35 ft onto seobta_(2) or seobta_(3),
@@ -91,6 +96,17 @@ constexpr int ObstacleClearanceIndobs15Ft = 2;
 constexpr int ObstacleClearanceIndobs35Ft = 3;
 
 int obstacleClearanceIndobs(float clearanceHeightFt);
+
+// The pair ind5ta_ writes to obstta_+0x25c / +0x260. pairSelector is its
+// second argument: 1 copies MARTAB(4,6), anything else MARTAB(5,7). When
+// indobs is 2 or 3, cotsun_ then overwrites the primary with 15 ft or 35 ft
+// and the secondary becomes (old_secondary - old_primary) + new_primary.
+struct ObstacleHeightPair {
+    float primaryM;
+    float secondaryM;
+};
+
+ObstacleHeightPair obstacleHeightPair(int pairSelector, int indobs);
 
 // The seed selectLimitations wants: the obstacle the report writer's scan turns
 // up. The band holds one entry per obstacle in the deck from

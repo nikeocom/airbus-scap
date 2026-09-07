@@ -62,6 +62,26 @@ LimitationLists selectLimitations(const std::vector<double> &relativeMargin,
 // FirstObstacleConstraint are the per-obstacle entries and all print 19.
 int reportedLimitationCode(int constraint);
 
+// How siopta_ files the three MAIN RESULTS weights after the last pass-1
+// march and the first pass-2 march. lastPass1Kg is the weight fistta_ leaves
+// on the last siopta_(1,1) run; lastPass1Constraint is fistta_'s INTEGER
+// argument on that filing (the 1-based slot, not the printed code);
+// firstPass2Kg is the weight fistta_ leaves on the first siopta_(1,2) run.
+//
+// MTOW is always lastPass1Kg. When that slot prints 6, FLLW copies it and
+// OBS is the first pass-2; when it prints 19, OBS copies it and FLLW is the
+// first pass-2. Other printed first codes are untraced: both complementary
+// weights then stay the first pass-2.
+struct TakeoffWeightReport {
+    float mtowKg;
+    float fieldLengthLimitedKg;
+    float obstacleLimitedKg;
+};
+
+TakeoffWeightReport reportTakeoffWeights(float lastPass1Kg,
+                                         int lastPass1Constraint,
+                                         float firstPass2Kg);
+
 // Where the obstacle band starts. scapta_ tests against this to decide whether
 // to also file which obstacle it was, so it separates the fixed physical
 // constraints from the variable-length obstacle list.

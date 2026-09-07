@@ -125,6 +125,26 @@ int reportedLimitationCode(int constraint)
     return printedCode[constraint];
 }
 
+TakeoffWeightReport reportTakeoffWeights(float lastPass1Kg,
+                                         int lastPass1Constraint,
+                                         float firstPass2Kg)
+{
+    // Replay of siop4.trace against TEST_1–3's earlier siopta_ tables:
+    // the last pass-1 filing is MTOW on every deck; the first pass-2 is
+    // the complementary structural limit. Copying MTOW onto FLLW or OBS
+    // follows the printed code of that last pass-1 slot.
+    TakeoffWeightReport report;
+    report.mtowKg = lastPass1Kg;
+    report.fieldLengthLimitedKg = firstPass2Kg;
+    report.obstacleLimitedKg = firstPass2Kg;
+    const int printed = reportedLimitationCode(lastPass1Constraint);
+    if (printed == 6)
+        report.fieldLengthLimitedKg = lastPass1Kg;
+    else if (printed == 19)
+        report.obstacleLimitedKg = lastPass1Kg;
+    return report;
+}
+
 float obstacleClearanceExtraMetres(float screenHeightFt)
 {
     // incota_ subtracts Z15FT from the screen height gshepe_ returned, takes

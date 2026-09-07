@@ -1189,6 +1189,33 @@ TEST_CASE(addsTwentyFeetWhenTheScreenIsFifteen)
                       scap::obstacleClearanceExtraMetres(15.0f) - 16.764f) < 1e-4f);
 }
 
+TEST_CASE(filesComplementaryTakeoffWeightsFromSioptaPasses)
+{
+    // siop4.trace: last pass-1 files 49740.324 under slot 13 (printed 6);
+    // first pass-2 files 62356.812. Linux .OUT then has MTOW = FLLW =
+    // 49740.324 and OBS = 62356.812.
+    const auto fieldLimited = scap::reportTakeoffWeights(49740.3242f, 13, 62356.8125f);
+    QCOMPARE(scap::reportedLimitationCode(13), 6);
+    QVERIFY(std::fabs(fieldLimited.mtowKg - 49740.3242f) < 1e-3f);
+    QVERIFY(std::fabs(fieldLimited.fieldLengthLimitedKg - 49740.3242f) < 1e-3f);
+    QVERIFY(std::fabs(fieldLimited.obstacleLimitedKg - 62356.8125f) < 1e-3f);
+
+    // TEST_1: last pass-1 78755.367 under an obstacle slot (printed 19);
+    // first pass-2 84828.891 is FLLW. OBS copies MTOW.
+    const auto obstacleLimited = scap::reportTakeoffWeights(78755.367f, 45, 84828.891f);
+    QCOMPARE(scap::reportedLimitationCode(45), 19);
+    QVERIFY(std::fabs(obstacleLimited.mtowKg - 78755.367f) < 1e-3f);
+    QVERIFY(std::fabs(obstacleLimited.fieldLengthLimitedKg - 84828.891f) < 1e-3f);
+    QVERIFY(std::fabs(obstacleLimited.obstacleLimitedKg - 78755.367f) < 1e-3f);
+
+    // TEST_2 last pass-1 used slot 46, same printed-19 copy as TEST_1.
+    const auto test2 = scap::reportTakeoffWeights(74012.461f, 46, 81080.406f);
+    QCOMPARE(scap::reportedLimitationCode(46), 19);
+    QVERIFY(std::fabs(test2.mtowKg - 74012.461f) < 1e-3f);
+    QVERIFY(std::fabs(test2.fieldLengthLimitedKg - 81080.406f) < 1e-3f);
+    QVERIFY(std::fabs(test2.obstacleLimitedKg - 74012.461f) < 1e-3f);
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

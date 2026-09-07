@@ -86,8 +86,19 @@ constexpr float ScreenHeight50FtMetres = 15.2399998f;
 
 // Metres to add to the obstacle clearance, given the TOD screen height in
 // feet (POPT(9)). incota_ then adds obstta_+0x25c, which ind5ta_ has set to
-// the 15/35 ft INDOBS choice (10.668 m on these decks).
+// the 15/35 ft INDOBS choice (10.668 m on these decks), and then adds
+// ObstaclePrecheckMetres from ind1ta_$PRECHK(44).
 float obstacleClearanceExtraMetres(float screenHeightFt);
+
+// ind1ta_$PRECHK(44), metres. ind1ta_ copies this DATA table onto the
+// calcta_+0x1f0 strip; incota_ then adds those words onto the constraint
+// vector. Slots 44..94 (offset 0xac onward, the obstacle band) are all 0.05.
+constexpr float ObstaclePrecheckMetres = 0.0500000007f;
+
+// The bound incota_ files at calcta_+0xac: extra + primary + PRECHK(44),
+// in that order, in single precision. Replay of dest1s.trace / dest4s.trace:
+// 35 ft screen → 10.718 m, 15 ft screen → 16.814 m.
+float obstacleClearanceBoundMetres(float screenHeightFt, float primaryM);
 
 // sidtsa_ maps POPT(10) of 15 ft or 35 ft onto seobta_(2) or seobta_(3),
 // which stores that integer in takopt_$INDOBS. Any other height is left

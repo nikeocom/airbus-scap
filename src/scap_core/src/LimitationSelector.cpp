@@ -138,6 +138,16 @@ float obstacleClearanceExtraMetres(float screenHeightFt)
     return 0.0f;
 }
 
+float obstacleClearanceBoundMetres(float screenHeightFt, float primaryM)
+{
+    // incota_ fadds extra onto obstta_+0x25c, fsts that at calcta_+0xac,
+    // then adds the PRECHK strip. The slope term that sits between those
+    // two stores is idle when calcta_+0x1c0 is 0, as on TEST_1 / TEST_4.
+    const float extraPlusBase =
+        toSingle(obstacleClearanceExtraMetres(screenHeightFt) + primaryM);
+    return toSingle(extraPlusBase + ObstaclePrecheckMetres);
+}
+
 int obstacleClearanceIndobs(float clearanceHeightFt)
 {
     // sidtsa_ converts POPT(10) through cofsun_(3, …) and equasa_ against

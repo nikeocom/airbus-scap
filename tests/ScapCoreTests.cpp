@@ -1178,8 +1178,8 @@ TEST_CASE(picksTheObstacleTheReportLeadsWith)
 TEST_CASE(addsTwentyFeetWhenTheScreenIsFifteen)
 {
     // incota_$Z15FT / $M20FT. After ind5ta_ the base at obstta_+0x25c is
-    // 10.668 m (35 ft). The filed TABOPT limits sit 0.05 m above extra+base;
-    // that 0.05 m is not produced here.
+    // 10.668 m (35 ft). extra + base is 10.668 / 16.764; PRECHK(44) then
+    // adds 0.05 m to the filed bound.
     QCOMPARE(scap::obstacleClearanceExtraMetres(35.0f), 0.0f);
     QCOMPARE(scap::obstacleClearanceExtraMetres(15.0f), scap::ScreenHeight20FtMetres);
     QVERIFY(std::fabs(scap::ScreenHeight35FtMetres - 10.668f) < 1e-4f);
@@ -1187,6 +1187,17 @@ TEST_CASE(addsTwentyFeetWhenTheScreenIsFifteen)
                       scap::obstacleClearanceExtraMetres(35.0f) - 10.668f) < 1e-4f);
     QVERIFY(std::fabs(scap::ScreenHeight35FtMetres +
                       scap::obstacleClearanceExtraMetres(15.0f) - 16.764f) < 1e-4f);
+}
+
+TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
+{
+    // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_
+    // enter, which is ind1ta_$PRECHK(44). Leave 0xac is extra+base+that pad.
+    QCOMPARE(scap::ObstaclePrecheckMetres, 0.0500000007f);
+    const float dry = scap::obstacleClearanceBoundMetres(35.0f, scap::ScreenHeight35FtMetres);
+    const float wet = scap::obstacleClearanceBoundMetres(15.0f, scap::ScreenHeight35FtMetres);
+    QVERIFY(std::fabs(dry - 10.7180004f) < 1e-6f);
+    QVERIFY(std::fabs(wet - 16.8139992f) < 1e-6f);
 }
 
 TEST_CASE(mapsPopt10OntoIndobs)

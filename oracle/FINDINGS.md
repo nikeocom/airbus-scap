@@ -1831,13 +1831,25 @@ it; FLLW is the first pass-2. When it is 6, MTOW is field-limited and FLLW
 copies it; OBS is the first pass-2. TEST_4 is the case that breaks the
 older reading that pass-2 was FLLW on every deck.
 
-The two pass-2 `balota_` calls on TEST_4 share the same first four arguments
-`(mode 5, step 3180, tol 0.025, target 999)` and the same start weight
-49740.32. They still diverge (62356 vs 49812) because `siopta_` takes a
-different path when `pass == 2`: it fills the block behind GOT 0x32c8 from
-the literal at GOT−0x317c and calls `miprta_` / `empter_` / `spromo_`.
-The second pass-2 (49812.184) is the extra weight in `RWYSEG`, not a MAIN
-RESULTS line. What that GOT-0x32c8 fill masks is unread.
+The two pass-2 `balota_` calls on TEST_4 share the same six decoded
+arguments `(mode 5, step 3180, tol 0.025, target 999, W 49740.32,
+K1 0.9689456)` and still diverge (62356 vs 49812). The K1 that
+`maseta_` / `fistta_` later show (0.843 on the OBS filing, 0.968 on
+the 49812 filing) is what `balota_` wrote, not a different start.
+
+GOT 0x32c8 is `mxsita_`, a 104-float COMMON at 0x6a7da0. When pass is
+2, after `fistta_` returns, `siopta_` jumps to 0x2c90e8: it calls
+`miprta_` and, at 0x2c95ce, fills `mxsita_[1..statta_+0x1c]` with the
+0.0 literal at GOT−0x317c (`_2il0floatpacket.1`), then `empter_` /
+`spromo_`. `tocata_` (from `balota_`) adds `mxsita_[i]` onto the
+constraint vector; `casnta_` folds `mxsita_+0x70` into one rate term;
+`fistta_` subtracts `mxsita_+0x58`. That fill cannot change the
+`balota_` that just ran: `insita_` already zeros `mxsita_` at every
+`siopta_` entry with the same 0.0, and the pass-2 fill sits after
+`fistta_`. It can only change the next run, so it is a candidate for
+why the second pass-2 (RWYSEG 49812.184) is not another copy of OBS,
+not for why the first pass-2 left 62356. What `miprta_` writes is
+unread.
 
 On TEST_4 the pass-1 `balota_` targets are 47 then 13. Target 13 is
 constraint 13 (accelerate-stop / printed code 6); at leave, `TABOPT` slots
@@ -2025,11 +2037,14 @@ weight march. The sources were not published with it.
 - What `balota_` does. The outer step, targets, and TEST_4 four-run
   table are read; the 4277-instruction body (tocata_ / casnta_ / ficota_
   / dwcata_) is not.
-- What separates the two pass-2 runs. First arguments to `balota_` are
-  identical on TEST_4; `siopta_` takes the GOT-0x32c8 fill / `miprta_`
-  path when pass is 2. The first pass-2 is the complementary OBS/FLLW
-  weight; the second is the extra `RWYSEG` weight (49812 on TEST_4,
-  a copy of MTOW on TEST_1–3). The mask itself is unread.
+- What separates the two pass-2 runs. On TEST_4 they share mode, step,
+  tol, target, start weight and start K1. The first is the complementary
+  OBS/FLLW weight; the second is the extra `RWYSEG` weight (49812 on
+  TEST_4, a copy of MTOW on TEST_1–3). GOT 0x32c8 is `mxsita_`; the
+  pass-2 fill writes 0.0 into it after `fistta_`, and `insita_` already
+  zeros it at each `siopta_` entry, so that fill is not what the first
+  pass-2 `balota_` saw. `miprta_` (also after `fistta_` on pass 2) is
+  the remaining candidate for the second run.
 - How V2/Vs is converged. `biroot_` drives it against the first segment
   gradient target, which is read, but the engine still adds a fitted offset to
   `POPT(8)` instead.

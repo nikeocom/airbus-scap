@@ -1207,16 +1207,18 @@ it loads a neighbouring zero. It then adds a base from offset 0x25c of
 `obstta_` (GOT 0x2f98) — the same block `scapta_` uses for the obstacle
 index — and files the result at 0xac of GOT 0x34c4, one word per obstacle.
 
-The two dumped TABOPT limits are that extra plus a base, in single precision:
+The two dumped TABOPT limits are that extra plus the 10.668 m base plus a
+0.05 m pad from `ind1ta_$PRECHK`, in single precision:
 
-    10.718 m                            = 10.718   TEST_1, screen 35 ft
-    10.718 m + 6.096 m                  = 16.814   TEST_2/3/4, screen 15 ft
+    0 + 10.668 m + 0.05 m               = 10.718   TEST_1, screen 35 ft
+    6.096 m + 10.668 m + 0.05 m         = 16.814   TEST_2/3/4, screen 15 ft
 
 The 20 ft extra is the whole difference between a 15 ft screen and a 35 ft
 screen. The base `incota_` adds is `obstta_+0x25c`. A live watch after
-`ind5ta_` shows that slot as 10.668 m (35 ft), so the filed 10.718 m is
-0.05 m above the pair `ind5ta_` writes. The 20 ft extra still accounts for
-the gap between the two fixtures.
+`ind5ta_` shows that slot as 10.668 m (35 ft). The 0.05 m is not in that
+slot and is not a slope term; it is `PRECHK(44)` added later onto
+`calcta_+0xac`. The 20 ft extra still accounts for the gap between the
+two fixtures.
 
 TLO spelled a related choice as an enum `*OBSTACLE CLEARANCE (1=NORM 2=15 FT
 3=35`. SCAP keeps that as a second slot, not as `POPT(9)`. `POPT(9)` is only
@@ -1281,15 +1283,65 @@ saved 15 ft delta restores 50 ft in `0x260`. `POPT(10)` therefore *does*
 configure the slot `incota_` adds: after `ind5ta_`, that slot is the 15/35 ft
 choice, not an unread 10.718 m base.
 
-The filed TABOPT limits are still 10.718 m (TEST_1) and 16.814 m
-(TEST_2/3/4). Those sit 0.05 m above `10.668` and `10.668 + 6.096`. Who
-adds the 0.05 m after `ind5ta_` writes 10.668 — or whether the earlier
-10.718 dump was `0xac` rather than `0x25c` — is unread.
+The 10.718 m figure is filed at `calcta_+0xac` (GOT 0x34c4), not at
+`obstta_+0x25c`. On the first `incota_` of TEST_1 the watches are
+
+    enter  obstta_+0x25c = 10.668 m
+           calcta_+0xac  = 0
+           calcta_+0x1bc = 0  0          # 0x1bc and 0x1c0
+           calcta_+0x2a0 = 0.05  0.05  0.05  0.05
+    leave  obstta_+0x25c = 10.668 m
+           calcta_+0xac  = 10.718 m  10.718 m  0  0
+           calcta_+0x1bc = 0  0
+           calcta_+0x2a0 = 0.05  0.05  0.05  0.05
+
+`0x25c` never becomes 10.718. After `gshepe_` the extra literal is 0
+(GOT−0x34d8) or `M20FT`, then `fadds 0x25c` and `fsts 0xac`. That store
+is extra + 10.668 m. A later loop then does, for `i = 1 .. N` with `N`
+from GOT 0x3378 offset 0x1c,
+
+    calcta_[(i-1)*4] += calcta_[0x1f0 + i*4]
+
+Constraint 44 lives at offset 0xac; its addend is at 0x2a0 and is 0.05 m
+on both TEST_1 and TEST_4. `10.668 + 0.05 = 10.718` in float32, which is
+the leave dump.
+
+There is also a slope/geometry term between the `fsts` and that loop:
+
+    sin(obstta_+0x32c) * 0x24(%esp)
+    0xac += (obstta_+0x330 − that) * calcta_+0x1c0
+    then per obstacle  0xac[i] += (obstta_+0x190[i] − that) * calcta_+0x1bc
+
+On TEST_1 `obstta_+0x32c` is −0.0003 rad and `0x330` is 48.877 m, but
+both `0x1bc` and `0x1c0` are 0, so the term adds nothing. It is not the
+0.05 m. TEST_4's first `incota_` leaves `0xac` at 10.718 m as well; later
+calls, once `gshepe_` is returning 15 ft, leave 16.814 m.
+
+### `ind1ta_$PRECHK` is the 0.05 m pad on the obstacle bound
+
+`ind1ta_` zero-fills the `calcta_+0x1f0` strip from the GOT−0x35f0 zero
+literal, then adds a DATA table at GOT−0x35ae0. That address is the
+exported static `ind1ta_$PRECHK` (0x6a6640). Slot `i` of `PRECHK` is the
+addend `incota_` later applies to constraint `i`. Non-zero entries:
+
+    3, 4, 13, 14, 18, 19, 25     0.10
+    5..8, 17, 35..43             0.01
+    11, 12, 23, 24, 31..33       5e-6
+    15, 16                       5e-5
+    22                           0.002
+    29                           0.001
+    30                           2.0
+    34 and 44..94                0.05
+
+Slots 44 and 45 are the first two obstacle words (`0xac`, `0xb0`); the
+rest of the 0.05 run is the variable-length obstacle band. Slot 34 is a
+different constraint that happens to use the same pad.
 
 Re-check: `python3 scripts/callgraph.py body gshepe_`, `sshepe_`, `seobta_`,
-`ind5ta_`, `gemrre_`. Watch `regul_$MARTAB:f:8`, `takopt_$INDOBS:i`, and
-`obstta_+0x25c` (link `obstta_ + 0x25c`) on `ind5ta_` with `--returns
-ind5ta_`. The `POPT(9)` / `POPT(10)` offsets in `sidtsa_` are +0x20 and
+`ind5ta_`, `gemrre_`, `ind1ta_`, `incota_`. Watch `regul_$MARTAB:f:8`,
+`takopt_$INDOBS:i`, `obstta_+0x25c`, `calcta_+0xac` and `calcta_+0x2a0`
+on `incota_` with `--returns incota_`. `ind1ta_$PRECHK` is 96 REALs at
+0x6a6640. The `POPT(9)` / `POPT(10)` offsets in `sidtsa_` are +0x20 and
 +0x24 from the POPT base (1-based indices 9 and 10).
 
 ### Slots 7, 8 and 17 are the minimum control speeds, and they name Vmca twice
@@ -1367,13 +1419,25 @@ and `co67pe_ == 2`, `gdvnpe_` needs its first-arg bit 0 and `codeam_+0x70`,
 its first-arg bit 0. A `--returns` hook on them reports leftover `st(0)`
 (often the mode integer 4) and is not the dest.
 
-On TEST_1 and TEST_4 the enable bits handed to `gdvmpe_`, `gdvnpe_` and
-`gdsppe_` from `cvmcpe_` are clear, so those dests stay 0. `gdvupe_` writes
-0 and returns unless the `codeam_` flag is 1; the dest was not array-dumped,
-but no `inneaf_` of table 481/482 appears under these calls. The 0.17% by
-which our `FPVMCA` lookup sits above the slots' Vmca is therefore not a live
-increment on these decks. When `codeam_+0x2a8 == 1` the dest of `cvmcpe_`
-is `ame2gl_` (EDAS / `.tod`) and the increment slots are not added onto it.
+On TEST_1 the enable bits handed to `gdvmpe_`, `gdvnpe_` and `gdsppe_`
+from `cvmcpe_` are clear, so those dests stay 0. `gdvupe_` dest is also 0.
+`ARRAYS=cvmcpe_:3:1` (0-based arg 3 is the dest pointer) dumps
+
+    TEST_1  mode 4   56.2985764 m/s    mode 6   55.1906815 m/s
+    TEST_4  mode 4   55.4571114 m/s    mode 6   54.3741646 m/s
+    both    mode 10  58.1322212 m/s    modes 1, 8, 9, 11   0
+
+`gvmcpe_(4)` and `gvmcpe_(6)` dests match the mode-4/6 values. Converted
+with 3600/1852 the TEST_1 dests are 109.436 kt and 107.282 kt; TEST_4
+are 107.799 kt and 105.695 kt. The slot-implied figures sit about
+0.018 kt above those. The dest is metres per second, not knots. The
+first seven `cvmcpe_` calls complete without a nested `ame2gl_`;
+`codeam_+0x2a8 == 1` is not the path for those dests. The 0.17% by which
+our `FPVMCA` lookup sits above TEST_4's slot Vmca is therefore
+interpolation against this dest, not a missing increment, and must not
+be closed by hardcoding 56.30. When `codeam_+0x2a8 == 1` the dest of
+`cvmcpe_` is `ame2gl_` (EDAS / `.tod`) and the increment slots are not
+added onto it.
 
 `perfos_$CHVMCG` is an integer flag `svmcpe_` stores, not the speed in knots.
 `gvmcre_` is a different getter used from `limits_`; it writes 0 and falls
@@ -1843,9 +1907,11 @@ TLO stores one enum; SCAP splits the same idea across two POPT words.
 `POPT(10)` is the 15/35 ft obstacle-clearance choice: `sidtsa_` maps those
 two numbers onto `seobta_(2)` / `seobta_(3)`, which file `takopt_$INDOBS`.
 Every fixture we can run has `POPT(10) = 35`, so they all take INDOBS = 3.
-`ind5ta_` then writes 10.668 m (35 ft) into `obstta_+0x25c`. The dumped
-limits 10.718 m / 16.814 m still differ by the `POPT(9)` extra, and sit
-0.05 m above that pair.
+`ind5ta_` then writes 10.668 m (35 ft) into `obstta_+0x25c`. `incota_`
+files extra + that base at `calcta_+0xac` and then adds
+`ind1ta_$PRECHK(44)` = 0.05 m. The dumped limits 10.718 m / 16.814 m
+differ by the `POPT(9)` extra and both include that pad. The slope term
+in `incota_` is idle on TEST_1 (`calcta_+0x1c0 = 0`).
 The TLO name was the hint; the two slots and the extra 20 ft are from the
 library.
 
@@ -1956,16 +2022,17 @@ weight march. The sources were not published with it.
   the meaning of the entries themselves is left.
 - Where Vmcg comes from. The constraint vectors give it on four fixtures
   (107.302, 105.142, 107.210 and 105.714 kt). `cvmcpe_` computes both Vmca
-  (mode 4) and Vmcg (mode 6). On these A320-214 decks the increment dests
-  stay 0, so the number is the `ame2gl_` / `FPVMCA` (mode 4) or the mode-6
-  EDAS selector, not table 10 plus increments. There is no `FPVMCG` in this
-  `.tod`. The dest of `cvmcpe_` / `ame2gl_` has not been array-dumped.
+  (mode 4) and Vmcg (mode 6). Increment dests stay 0. Speed dests: TEST_1
+  56.2986 / 55.1907 m/s, TEST_4 55.4571 / 54.3742 m/s. Converted with
+  3600/1852 that is ~0.018 kt below the slot-implied knots. There is no
+  `FPVMCG` in this `.tod`. The remaining 0.018 kt (conversion vs later
+  `cotsun_`) is unread.
 - Which clearance rule gives TEST_1 an obstacle limit of -10.7180 where the
-  other three get -16.8140. Settled as two POPT words plus a 0.05 m term
-  still unread: `POPT(9)` / `gshepe_(1)` adds 20 ft on a 15 ft screen,
-  `POPT(10)` files INDOBS, and `ind5ta_` then puts 35 ft (10.668 m) in
-  `obstta_+0x25c`. The filed limits sit 0.05 m above `10.668` and
-  `10.668 + 6.096`. `MARTAB(5)` is 15 ft, not that 0.05 m.
+  other three get -16.8140. Settled: `POPT(9)` / `gshepe_(1)` adds 20 ft
+  on a 15 ft screen, `POPT(10)` files INDOBS, `ind5ta_` puts 35 ft
+  (10.668 m) in `obstta_+0x25c`, `incota_` files extra + that base at
+  `calcta_+0xac`, and `ind1ta_$PRECHK(44)` adds 0.05 m. `MARTAB(5)` is
+  15 ft. The slope term at `calcta_+0x1c0` is 0 on TEST_1.
 - Which constraint actually binds. The table that turns a constraint into a
   printed code is settled, but the engine still guesses which two constraints
   to feed it rather than ranking them, because the margin vector it would rank

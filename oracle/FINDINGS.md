@@ -1799,43 +1799,73 @@ SCAP_REPORT_FILE=report.log LD_PRELOAD=./oracle/trace_report32.so \
 
 ## One `siopta_` run per reported weight
 
-`takopt_` runs `siopta_(1, mode)` several times, and each run ends by filing a
-single weight through `fistta_`, called from `siopta_+0x8f3`. Tracing both
-across the three cases gives the same shape every time:
+`takopt_` runs `siopta_(1, pass)` in a loop until a local at `-0xf4(%ebp)`
+equals 6, then calls `prdwta_`. Each run ends by filing one weight through
+`fistta_` (`siopta_+0x8f3`). Four runs on TEST_2/3/4, three on TEST_1 (its
+first pass-1 already lands). Linux `siop4.trace` / the earlier three-case
+table:
 
-| run | mode | TEST_1 | TEST_2 | TEST_3 |
-| --- | --- | --- | --- | --- |
-| 1 | 1 | 78755.367 | 74857.69 | 80418.43 |
-| 2 | 1 | — | 74012.461 | 76566.555 |
-| 3 | 2 | 84828.891 | 81080.406 | 79127.719 |
-| 4 | 2 | 78755.367 | 74012.469 | 76566.555 |
+| run | pass | TEST_1 | TEST_2 | TEST_3 | TEST_4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 78755.367 | 74857.69 | 80418.43 | 64757.012 |
+| 2 | 1 | — | 74012.461 | 76566.555 | 49740.324 |
+| 3 | 2 | 84828.891 | 81080.406 | 79127.719 | 62356.812 |
+| 4 | 2 | 78755.367 | 74012.469 | 76566.555 | 49812.184 |
 
-The last run at mode 1 is the reported `MAXIMUM TAKE-OFF WEIGHT` and the first
-at mode 2 is the reported `FIELD LENGTH LIMITED WEIGHT`, in all three cases and
-against the Linux build to the last digit. TEST_1 needs one run fewer because
-its first pass already lands on the answer.
+The **last pass-1** weight is `MAXIMUM TAKE-OFF WEIGHT` on every fixture,
+to the last Linux digit (TEST_4 49740.324 vs Windows golden 49739.844).
 
-Inside a run the value is formed by `balota_`, not by `fistta_`: `siopta_` hands
-the same cell to `balota_`, then to `maseta_`, then to `fistta_`, and the cell
-reads 78755.367 before the mode-2 `balota_` and 84828.891 after it. `maseta_`
-only probes it, re-entering at a +10 kg offset and leaving the original value in
-place.
+The first pass-2 is **not** always field length. It is the complementary
+structural limit, marching up from that MTOW once the binding constraint
+is no longer holding the weight:
 
-`fistta_`'s first argument is not the destination. It is 13 for most filings but
-30 on TEST_1's field length run and 46 on TEST_2's first run, so it carries what
-limited that particular solve, in the library's internal numbering rather than
-the printed one — 45 and 46 are outside the published code list, which stops at
-30. An earlier reading of this file took code 30 for a field identifier on the
-strength of TEST_1 alone; TEST_2 and TEST_3 file their field length weights
-under 13 and disprove it.
+| fixture | MTOW codes | last pass-1 | first pass-2 | FLLW | OBS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| TEST_1 | 19, 12 | 78755 | 84828 | 84828 (pass-2) | 78755 (= MTOW) |
+| TEST_2 | 19, 6 | 74012 | 81080 | 81080 (pass-2) | 74012 (= MTOW) |
+| TEST_3 | 19, 6 | 76566 | 79127 | 79127 (pass-2) | 76566 (= MTOW) |
+| TEST_4 | 6, 9 | 49740 | 62356 | 49740 (= MTOW) | 62356 (pass-2) |
+
+When the printed first code is 19, MTOW is obstacle-limited and OBS copies
+it; FLLW is the first pass-2. When it is 6, MTOW is field-limited and FLLW
+copies it; OBS is the first pass-2. TEST_4 is the case that breaks the
+older reading that pass-2 was FLLW on every deck.
+
+The two pass-2 `balota_` calls on TEST_4 share the same first four arguments
+`(mode 5, step 3180, tol 0.025, target 999)` and the same start weight
+49740.32. They still diverge (62356 vs 49812) because `siopta_` takes a
+different path when `pass == 2`: it fills the block behind GOT 0x32c8 from
+the literal at GOT−0x317c and calls `miprta_` / `empter_` / `spromo_`.
+The second pass-2 (49812.184) is the extra weight in `RWYSEG`, not a MAIN
+RESULTS line. What that GOT-0x32c8 fill masks is unread.
+
+On TEST_4 the pass-1 `balota_` targets are 47 then 13. Target 13 is
+constraint 13 (accelerate-stop / printed code 6); at leave, `TABOPT` slots
+13/14 are 2499.57 / 2281.05 against a declared 2500 m ASDA, which is why
+that run is both MTOW and FLLW.
+
+Inside a run the value is formed by `balota_`, not by `fistta_`: `siopta_`
+hands the same cell to `balota_`, then to `maseta_`, then to `fistta_`.
+On TEST_1 the cell reads 78755.367 before the first pass-2 `balota_` and
+84828.891 after it. `maseta_` only probes it, re-entering at a +10 kg
+offset and leaving the original value in place. On TEST_4 run 2, `fistta_`
+enters at 49736.89 and leaves at 49740.32 — that leave is the printed
+Linux MTOW.
+
+`fistta_`'s first argument is not the destination. It is the internal
+limitation slot: 13 on TEST_4's MTOW/FLLW filing (printed code 6), 0 then
+27 on the OBS filing, 13 again on the 49812 filing. TEST_1's field-length
+pass-2 used 30; TEST_2's first run used 46. 45 and 46 print 19.
 
 Re-check:
 
 ```bash
-python3 scripts/gen_tracer.py --symbols siopta_ fistta_ balota_ \
+python3 scripts/gen_tracer.py --symbols siopta_ fistta_ balota_ maseta_ \
+    --returns siopta_ fistta_ balota_ \
+    --watch-on fistta_ --watch 'siopta_$TABOPT:f:24' \
     --out oracle/trace_gen.c
-ARGS=2 oracle/trace_case.sh siop_T1 "DLL test/TEST_1.IN"
-grep -E '^siopta_|^fistta_' oracle/run/traces/siop_T1.trace
+ARGS=6 ARRAYS="fistta_:0:1,fistta_:1:1" ONLY=siopta_,fistta_,balota_,maseta_ \
+    ./oracle/trace_case.sh siop4 "EXE test/TEST_4.IN"
 ```
 
 ## `balota_` marches the weight up in fixed steps
@@ -1984,9 +2014,22 @@ weight march. The sources were not published with it.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.
-- Which weight the reported field length limited weight is. It is not the
-  accelerate-stop solve, which lands on the maximum take-off weight, and not
-  that solve at `K1MIN` either.
+- Which weight the reported field length limited weight is. Settled as a
+  filing rule, not a different distance solve: last `siopta_` pass-1 is
+  MTOW; FLLW copies it when that solve prints 6, otherwise FLLW is the
+  first pass-2. OBS is the mirror (copy MTOW on code 19, else first
+  pass-2). TEST_4 FLLW = MTOW = 49740.324 because ASDA binds; the first
+  pass-2 is OBS 62356.812. The ASDA neural weight belongs under MTOW
+  (and under FLLW only when field is the binder), which is why filing it
+  as field on TEST_2 looked 10% wrong while the quantity was the MTOW.
+- What `balota_` does. The outer step, targets, and TEST_4 four-run
+  table are read; the 4277-instruction body (tocata_ / casnta_ / ficota_
+  / dwcata_) is not.
+- What separates the two pass-2 runs. First arguments to `balota_` are
+  identical on TEST_4; `siopta_` takes the GOT-0x32c8 fill / `miprta_`
+  path when pass is 2. The first pass-2 is the complementary OBS/FLLW
+  weight; the second is the extra `RWYSEG` weight (49812 on TEST_4,
+  a copy of MTOW on TEST_1–3). The mask itself is unread.
 - How V2/Vs is converged. `biroot_` drives it against the first segment
   gradient target, which is read, but the engine still adds a fitted offset to
   `POPT(8)` instead.
@@ -1996,27 +2039,17 @@ weight march. The sources were not published with it.
 - Which runway states map to condition codes 3 and 5. States 2 and 3 abort on
   TEST_4 before a network is reached, so only the pattern either side of them
   is evidence.
-- Which reported weight each solve feeds. The bank now agrees with the original
-  on TEST_2's accelerate-stop distance, and the weight where that distance
-  reaches the declared 3220 m is the reported maximum take-off weight, not the
-  reported field length limited weight of 81079.8. The engine files it under
-  the latter, which is why its neural answer looks 10% wrong there while the
-  quantity behind it is right.
 - The heuristic gate. `preferNeuralWeight` hands a limit back to the fitted
   fallback whenever the bank disagrees by more than 5% or 500 kg, which is what
   keeps TEST_4 reporting 73358 instead of the bank's own 51578 against a
   reported 49739.8. The gate cannot go until the bank path is right everywhere,
   but it is worth remembering that the three original fixtures are accurate
-  partly because of it.
+  partly because of it. Do not ungate it until the bank's weight is filed
+  under the same MAIN RESULTS line as the original (MTOW, copying to FLLW
+  only when that MTOW prints 6).
 - How `biroot_`'s golden-section branch chooses which side to keep, which the
   traced solves cannot show: one has every ordinate equal to the infeasible
   marker, and the other was not observed with its state populated.
-- What `balota_` does. It is now known to be the step that produces both the
-  maximum take-off weight and the field length limited weight, depending on the
-  mode `siopta_` runs under, but its body has not been read.
-- What separates the two mode-2 runs of `siopta_`, one of which reports the
-  field length limited weight and the other the maximum take-off weight. The
-  first three arguments are identical in both.
 - The remaining `calcta_` entries. Its index is not the printed limitation
   code — `scapta_`'s table is — so the two questions are now separate, and only
   the meaning of the entries themselves is left.

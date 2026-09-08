@@ -1949,6 +1949,62 @@ slot `0x3378`. Its literal pool is only the markers: 1e10 and -1e10, 1e-10 and
 -1e-10, and zero. The 1e10 confirms the infeasible marker recorded further up;
 the -9999916.11 seen above is a computed margin, not a marker.
 
+## `casnta_$DUW` is the 200 kg weight probe
+
+The 200 kg / 0.001 / 0.001 triple that `latata_` sees is not computed and is
+not stored into `rec(7)`. It is three named DATA words next to each other in
+`.data`, loaded once at `casnta_+0x27c`:
+
+| symbol | VMA | value | local slot |
+| --- | ---: | ---: | --- |
+| `casnta_$DUW` | 0x6a6ccc | 200.0 | `0x74(%esp)` |
+| `casnta_$DUK1` | 0x6a6cc8 | 0.001 | `0x70(%esp)` |
+| `casnta_$DUK2` | 0x6a6cc4 | 0.001 | `(%esp)` at the K2 site |
+
+Nothing else in the library takes their GOT offsets (`GOT−0x35454` /
+`−0x35458` / `−0x3545c`). `fistta_$VMUPRE` sits one word below at 0x6a6cc0
+(1e-5) and is not a fourth probe size.
+
+The `testl %eax` that follows the load is the first logical argument — whether
+to form the weight-rate array — not the `|rec[3]−rec[18]| < 100` close flag.
+That close flag is written at `+0xbc` / `+0xc5` into `0x5c(%esp)` and does not
+change `DUW`. `methta_[0] == 1` jumps to `+0x135b` (`tepeta_`) and then
+rejoins the same probe; it is not a second size either.
+
+When the weight-rate logical is set, `casnta_+0x2d4` compares the live weight
+to `statta_[1]` (GOT 0x3378, the AFM-range high clamp already used at
+`feasta_+0x8b`). Two stores come out of that compare:
+
+- Weight still below AFM max: `0x74(%esp)` becomes `min(DUW, Wmax−W)`, the
+  trial at `0xc(%esp)` is that weight plus the (possibly shrunk) step, and
+  `0x6c(%esp)` is the +1.0 at GOT−0x2a5c.
+- Weight already at or above AFM max: the trial is `W − DUW` and the sign is
+  the −1.0 at GOT−0x2a58.
+
+The finite-difference loop at `+0x45a` then writes
+`(perturbed − base) * sign / DUW` into the rate array, which is why a
+downward probe still yields a positive rate when the margin grows with
+weight. The K1 / K2 blocks do the same with `DUK1` / `DUK2` and do not
+touch `DUW`.
+
+That retracts the open item "where the 200 kg offset is set". It also
+retracts the reading that `casnta_` itself switches to 2 kg "once close".
+There is no 2.0 DATA word in `casnta_`, and the only shrink of `DUW` is the
+remaining room to `statta_[1]`. On TEST_1 that room is 90000−78755 = 11245 kg,
+so the 78755.41 / 78757.41 pair recorded earlier cannot be this shrink. The
+2.0 at GOT−0x2dac is `feasta_`'s own literal (midpoint divide, then the
+`dwcata_` damping at `+0x739`); a +2 kg consecutive `setwai_` can be a
+clamped Newton step rather than a second finite-difference size. That is
+unread.
+
+Re-check:
+
+```bash
+nm -a SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so | grep 'casnta_\$DU'
+python3 scripts/callgraph.py body casnta_ --out oracle/symbols/casnta.asm
+# casnta_+0x27c loads DUW/DUK1/DUK2; +0x2d4 is the statta_[1] shrink
+```
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
@@ -2021,7 +2077,11 @@ weight march. The sources were not published with it.
   `scapta_`'s table assigns the longer one to the all-engine code. That the
   all-engine distance is the longer of the two is worth a second fixture
   before it is relied on.
-- Where the 200 kg probe offset is set, and what switches it to 2 kg.
+- What produces the 2 kg consecutive `setwai_` pairs (TEST_1 78755.41 /
+  78757.41). Settled that they are not `casnta_$DUW` and not a second
+  DATA word in `casnta_`; the only shrink of the 200 kg probe is remaining
+  room to `statta_[1]`, which does not fire that far below AFM max. The
+  2.0 at GOT−0x2dac in `feasta_` after `dwcata_` is the standing candidate.
 - Which quantity refinement key 19 names. What it selects is pinned from both
   sides, but the name would say whether the runway is the only thing that ever
   turns it on.
@@ -2043,7 +2103,8 @@ weight march. The sources were not published with it.
   the printed speeds. The mechanism that moves it is now read, `dk1ta_`'s
   ratio test and `ouprta_`'s damping around it, but that path is not taken by
   any fixture we have. What is now known is the search itself: three variables,
-  weight, K1 and K2, probed at 200 kg and 0.001, starting from the deck's
+  weight, K1 and K2, probed at `casnta_$DUW` = 200 kg and `DUK1`/`DUK2` =
+  0.001, starting from the deck's
   bounds and converging on the reported answers. What decides each step is not.
   The converged value is at least no longer a mystery to read: it is
   `siopta_$TABOPT[21]`, 0.968945622 on TEST_4 against a printed 0.96894759, and

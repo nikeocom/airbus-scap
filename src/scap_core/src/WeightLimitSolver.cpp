@@ -104,6 +104,24 @@ WeightStep selectWeightStep(const double *marginsPerConstraint,
     return step;
 }
 
+CasntaWeightProbe casntaWeightProbe(float weightKg, float afmMaxKg)
+{
+    // casnta_+0x2d4: flds statta_[1]; flds W; fcom; jae → W-DUW / -1.0
+    CasntaWeightProbe probe;
+    probe.deltaKg = CasntaWeightProbeKg;
+    if (!(weightKg >= afmMaxKg)) {
+        const float remainingKg = afmMaxKg - weightKg;
+        if (!(probe.deltaKg < remainingKg))
+            probe.deltaKg = remainingKg;
+        probe.trialWeightKg = weightKg + probe.deltaKg;
+        probe.rateSign = 1.0f;
+        return probe;
+    }
+    probe.trialWeightKg = weightKg - probe.deltaKg;
+    probe.rateSign = -1.0f;
+    return probe;
+}
+
 float feastInitialWeightKg(float rangeLoKg, float rangeHiKg,
                            float clampLoKg, float clampHiKg)
 {

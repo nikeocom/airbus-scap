@@ -1234,6 +1234,34 @@ TEST_CASE(startsFeastaAtTheAfmRangeMidpoint)
              70000.0f);
 }
 
+TEST_CASE(probesCasntaWeightAtDuWThenShrinksToAfmMax)
+{
+    // casnta_$DUW / $DUK1 / $DUK2 DATA words at 0x6a6ccc / 0x6a6cc8 / 0x6a6cc4.
+    QCOMPARE(scap::CasntaWeightProbeKg, 200.0f);
+    QCOMPARE(scap::CasntaK1Probe, 0.001f);
+    QCOMPARE(scap::CasntaK2Probe, 0.001f);
+
+    // TEST_1 last reported MTOW 78755.37 sits 11244.63 kg below AFM max, so
+    // DUW stays 200 and the trial is 200 kg above the base (FINDINGS: the
+    // final latata_ weight is 200.01 above the printed answer).
+    const auto midRange = scap::casntaWeightProbe(78755.367f, 90000.0f);
+    QCOMPARE(midRange.deltaKg, 200.0f);
+    QCOMPARE(midRange.trialWeightKg, 78755.367f + 200.0f);
+    QCOMPARE(midRange.rateSign, 1.0f);
+
+    // Remaining room smaller than DUW: shrink, land on AFM max, sign +1.
+    const auto nearMax = scap::casntaWeightProbe(89950.0f, 90000.0f);
+    QCOMPARE(nearMax.deltaKg, 50.0f);
+    QCOMPARE(nearMax.trialWeightKg, 90000.0f);
+    QCOMPARE(nearMax.rateSign, 1.0f);
+
+    // At or above AFM max: casnta_+0x30e subtracts DUW and uses -1.0.
+    const auto atMax = scap::casntaWeightProbe(90000.0f, 90000.0f);
+    QCOMPARE(atMax.deltaKg, 200.0f);
+    QCOMPARE(atMax.trialWeightKg, 89800.0f);
+    QCOMPARE(atMax.rateSign, -1.0f);
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

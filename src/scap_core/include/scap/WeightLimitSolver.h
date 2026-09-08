@@ -54,13 +54,32 @@ struct WeightStep {
 // Pick the change in weight that first makes one of the active constraints
 // bind, the way the original OCTOPUS dwcata_ routine does. Each constraint
 // contributes its margin at the current weight and the rate at which that
-// margin changes with weight, which the original measures by re-evaluating
-// 200 kg away (2 kg once close). Constraints whose margin does not grow with
-// weight take no part, matching dwcata_'s strict test against zero, and a
-// winner beyond 1e9 kg counts as nothing binding.
+// margin changes with weight, which casnta_ measures by re-evaluating
+// CasntaWeightProbeKg away (shrunk only by remaining room to AFM max).
+// Constraints whose margin does not grow with weight take no part, matching
+// dwcata_'s strict test against zero, and a winner beyond 1e9 kg counts as
+// nothing binding.
 WeightStep selectWeightStep(const double *marginsPerConstraint,
                             const double *marginRatePerKg,
                             int constraintCount);
+
+// casnta_$DUW / $DUK1 / $DUK2 at 0x6a6ccc / 0x6a6cc8 / 0x6a6cc4, loaded
+// together at casnta_+0x27c. The K1/K2 probes are not shrunk.
+inline constexpr float CasntaWeightProbeKg = 200.0f;
+inline constexpr float CasntaK1Probe = 0.001f;
+inline constexpr float CasntaK2Probe = 0.001f;
+
+// Finite-difference weight probe casnta_+0x2d4 writes into 0x74 / 0xc / 0x6c
+// (%esp) before the first svripe_/latata_ triple. Below AFM max the step is
+// min(DUW, Wmax-W) upward with rateSign +1; at or above AFM max it is DUW
+// downward with rateSign -1.
+struct CasntaWeightProbe {
+    float deltaKg = CasntaWeightProbeKg;
+    float trialWeightKg = 0.0f;
+    float rateSign = 1.0f;
+};
+
+CasntaWeightProbe casntaWeightProbe(float weightKg, float afmMaxKg);
 
 // feasta_+0x8b: (rangeLo + rangeHi) / 2 in single precision, then clamp to
 // statta_[0] / statta_[1]. Replay of the TEST_1 opening trial: 37000 and

@@ -1991,11 +1991,7 @@ That retracts the open item "where the 200 kg offset is set". It also
 retracts the reading that `casnta_` itself switches to 2 kg "once close".
 There is no 2.0 DATA word in `casnta_`, and the only shrink of `DUW` is the
 remaining room to `statta_[1]`. On TEST_1 that room is 90000−78755 = 11245 kg,
-so the 78755.41 / 78757.41 pair recorded earlier cannot be this shrink. The
-2.0 at GOT−0x2dac is `feasta_`'s own literal (midpoint divide, then the
-`dwcata_` damping at `+0x739`); a +2 kg consecutive `setwai_` can be a
-clamped Newton step rather than a second finite-difference size. That is
-unread.
+so the 78755.41 / 78757.41 pair recorded earlier cannot be this shrink.
 
 Re-check:
 
@@ -2003,6 +1999,52 @@ Re-check:
 nm -a SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so | grep 'casnta_\$DU'
 python3 scripts/callgraph.py body casnta_ --out oracle/symbols/casnta.asm
 # casnta_+0x27c loads DUW/DUK1/DUK2; +0x2d4 is the statta_[1] shrink
+```
+
+## `feasta_` damps `dwcata_` with AFM room and a shrinking horizon, not a 2 kg floor
+
+The 2.0 at GOT−0x2dac is the same half already used at `feasta_+0x8b` for the
+AFM-range midpoint. It is not a 2 kg Newton floor. After `dwcata_` writes
+the raw step into `0x114(%esp)`, `+0x6da` does three things with it:
+
+1. Cap at remaining room to `statta_[1]`: `min(dW, Wmax−W)` when that room
+   is no larger than `dW` (`fcom` / `ja` / `fst %st(4)` at `+0x739`).
+2. Cap at `2 * 0xcc * (10 − iter) / 10`. `0xcc` starts as
+   `(W − Wmin) / 2` (`+0x24f`, divide by the same 2.0). `iter` is
+   `0x2c(%esp)`, zeroed at `+0x177` and bumped at `+0x17af`. The 10 is
+   both the immediate `$0xa` and the 10.0 at GOT−0x2dbc; in this binary
+   they equal `feasta_$MAXNBI` (0x6a6c98). `sticta_$MAXNBI` is the same
+   integer 10. On the TEST_1 opening trial that cap is
+   `(63500−37000) * 1 = 26500` kg, so the traced first step
+   63500 → 75090.12 (+11590) passes through uncapped.
+3. `fstps 0xcc` of that 2.0 is the divisor sitting in ST0, not a new
+   step size. The next block (`+0x8f5`) uses it to form
+   `(newW − Wmin) / 2` and then overwrites `0xcc` again.
+
+The loop stops at `+0x17c0`: `fcomps feasta_$WEPRE` (100.0 at 0x6a6ca0)
+and, if `0xcc` is still at least 100 kg, continues while the outer
+counter in `0x30(%esp)` is not `feasta_$NBITMA` (15 at 0x6a6ca8).
+`feasta_$SPPRE` is 0.5 at 0x6a6ca4; `feasta_$NBIT1M` is 50 at 0x6a6c9c.
+Neither appears in the `dwcata_` cap.
+
+`0xc4(%esp)` starts as the 1e10 sentinel (GOT−0x2db4) and on the
+infeasible path becomes `min(c4, W)`. `0xc8(%esp)` starts as 0 and on
+the feasible path becomes `max(c8, W)`. Those two are the infeasible-high
+/ feasible-low envelope. The `fdivr` of 2.0 into `c8−c4` that sits
+between the two caps is not ported: with the initial sentinel pair it
+would zero or negate the first Newton step, which the TEST_1 climb does
+not do.
+
+The 78755.41 / 78757.41 pair is after this loop. `feasta_` has already
+closed (78001.11 on TEST_1); `sticta_` then refines and `balota_` files
+78755.37. A +2 kg consecutive `setwai_` there is not this 2.0 literal.
+
+Re-check:
+
+```bash
+nm -a SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so | grep 'feasta_\$'
+python3 scripts/callgraph.py body feasta_ --out oracle/symbols/feasta.asm
+# +0x24f initial 0xcc; +0x6da caps; +0x17c0 WEPRE / NBITMA
 ```
 
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
@@ -2078,10 +2120,12 @@ weight march. The sources were not published with it.
   all-engine distance is the longer of the two is worth a second fixture
   before it is relied on.
 - What produces the 2 kg consecutive `setwai_` pairs (TEST_1 78755.41 /
-  78757.41). Settled that they are not `casnta_$DUW` and not a second
-  DATA word in `casnta_`; the only shrink of the 200 kg probe is remaining
-  room to `statta_[1]`, which does not fire that far below AFM max. The
-  2.0 at GOT−0x2dac in `feasta_` after `dwcata_` is the standing candidate.
+  78757.41). Settled that they are not `casnta_$DUW`, not a second DATA
+  word in `casnta_`, and not the 2.0 at GOT−0x2dac in `feasta_` (that
+  half damps `dW` by AFM room and `(MAXNBI−iter)/MAXNBI`, and `feasta_`
+  has already closed at 78001.11 on TEST_1). The pair sits in the
+  `sticta_` / `balota_` stretch that walks 78001 up to the printed
+  78755.37.
 - Which quantity refinement key 19 names. What it selects is pinned from both
   sides, but the name would say whether the runway is the only thing that ever
   turns it on.

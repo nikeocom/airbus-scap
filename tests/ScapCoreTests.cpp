@@ -1262,6 +1262,36 @@ TEST_CASE(probesCasntaWeightAtDuWThenShrinksToAfmMax)
     QCOMPARE(atMax.rateSign, -1.0f);
 }
 
+TEST_CASE(dampsFeastaNewtonByAfmRoomAndHorizon)
+{
+    // feasta_$WEPRE / $MAXNBI / $NBITMA DATA words.
+    QCOMPARE(scap::FeastHalf, 2.0f);
+    QCOMPARE(scap::FeastWeightPrecisionKg, 100.0f);
+    QCOMPARE(scap::FeastDampHorizon, 10);
+    QCOMPARE(scap::FeastMaxOuterCount, 15);
+
+    // +0x24f at the TEST_1 opening weight: (63500-37000)/2.
+    QCOMPARE(scap::feastInitialStepScaleKg(63500.0f, 37000.0f), 13250.0f);
+
+    // FINDINGS: 63500 -> 75090.12, remaining to 90000 is 26500, horizon
+    // cap is 2*13250 = 26500, so the traced +11590 passes through.
+    const float firstStep = 75090.12f - 63500.0f;
+    QCOMPARE(scap::feastDampedNewtonKg(firstStep, 63500.0f, 90000.0f, 13250.0f, 0),
+             firstStep);
+
+    // Remaining room smaller than the Newton step: cap at AFM max.
+    QCOMPARE(scap::feastDampedNewtonKg(200.0f, 89950.0f, 90000.0f, 13250.0f, 0),
+             50.0f);
+
+    // After 0xcc has been replaced by 2.0, iter=1: cap is 4*(10-1)/10 = 3.6.
+    QCOMPARE(scap::feastDampedNewtonKg(200.0f, 78000.0f, 90000.0f, 2.0f, 1),
+             4.0f * 9.0f / 10.0f);
+
+    QVERIFY(scap::feastKeepIterating(100.0f, 1));
+    QVERIFY(!scap::feastKeepIterating(99.0f, 1));
+    QVERIFY(!scap::feastKeepIterating(100.0f, 15));
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

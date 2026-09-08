@@ -81,11 +81,35 @@ struct CasntaWeightProbe {
 
 CasntaWeightProbe casntaWeightProbe(float weightKg, float afmMaxKg);
 
-// feasta_+0x8b: (rangeLo + rangeHi) / 2 in single precision, then clamp to
-// statta_[0] / statta_[1]. Replay of the TEST_1 opening trial: 37000 and
-// 90000 → 63500, which is the first weight in that feasta_ loop.
+// GOT−0x2dac, used at feasta_+0x8b (AFM midpoint) and +0x24f / +0x6da
+// (step scale and the 2*cc horizon cap). Not a 2 kg Newton floor.
+inline constexpr float FeastHalf = 2.0f;
+// feasta_$WEPRE at 0x6a6ca0. The +0x17c0 loop stops once 0xcc is below this.
+inline constexpr float FeastWeightPrecisionKg = 100.0f;
+// feasta_$MAXNBI: immediate $0xa and the 10.0 at GOT−0x2dbc in the cap.
+inline constexpr int FeastDampHorizon = 10;
+// feasta_$NBITMA at 0x6a6ca8. Outer counter in 0x30(%esp) stops here.
+inline constexpr int FeastMaxOuterCount = 15;
+
+// feasta_+0x8b: (rangeLo + rangeHi) / FeastHalf in single precision, then
+// clamp to statta_[0] / statta_[1]. Replay of the TEST_1 opening trial:
+// 37000 and 90000 → 63500, which is the first weight in that feasta_ loop.
 float feastInitialWeightKg(float rangeLoKg, float rangeHiKg,
                            float clampLoKg, float clampHiKg);
+
+// feasta_+0x24f: (weight − Wmin) / 2, the starting value of 0xcc(%esp).
+float feastInitialStepScaleKg(float weightKg, float afmMinKg);
+
+// Caps dwcata_'s step the way +0x6da does before W is advanced: remaining
+// room to AFM max, then 2*stepScale*(horizon−iter)/horizon. Does not apply
+// the unread fdivr through the c8/c4 envelope.
+float feastDampedNewtonKg(float newtonKg, float weightKg, float afmMaxKg,
+                          float stepScaleKg, int iteration);
+
+// +0x17c0: keep going while 0xcc >= WEPRE and the outer counter is not
+// NBITMA. outerCount is the value 0x30(%esp) holds after the addl $1 at
+// +0x2eb.
+bool feastKeepIterating(float stepScaleKg, int outerCount);
 
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy

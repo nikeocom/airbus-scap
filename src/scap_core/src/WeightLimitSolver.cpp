@@ -127,12 +127,42 @@ float feastInitialWeightKg(float rangeLoKg, float rangeHiKg,
 {
     // fadds of the two AFM-range slots, fdivs by the 2.0 at GOT-0x2dac,
     // then fcom against statta_[1] and statta_[0] with ja / jb.
-    float mid = static_cast<float>(rangeLoKg + rangeHiKg) / 2.0f;
+    float mid = static_cast<float>(rangeLoKg + rangeHiKg) / FeastHalf;
     if (!(clampHiKg > mid))
         mid = clampHiKg;
     if (!(clampLoKg < mid))
         mid = clampLoKg;
     return mid;
+}
+
+float feastInitialStepScaleKg(float weightKg, float afmMinKg)
+{
+    // +0x24f: fsubs statta_[0], fdivs GOT-0x2dac.
+    return (weightKg - afmMinKg) / FeastHalf;
+}
+
+float feastDampedNewtonKg(float newtonKg, float weightKg, float afmMaxKg,
+                          float stepScaleKg, int iteration)
+{
+    // +0x739: min(dW, Wmax-W) when remaining is not greater than dW.
+    const float roomUpKg = afmMaxKg - weightKg;
+    if (!(roomUpKg > newtonKg))
+        newtonKg = roomUpKg;
+    // +0x739..+0x759: 2*cc*(MAXNBI-iter)/MAXNBI, then min with dW.
+    const float horizon = static_cast<float>(FeastDampHorizon);
+    const float remainingIters = static_cast<float>(FeastDampHorizon - iteration);
+    const float horizonCapKg = (stepScaleKg + stepScaleKg) * remainingIters / horizon;
+    if (!(horizonCapKg > newtonKg))
+        newtonKg = horizonCapKg;
+    return newtonKg;
+}
+
+bool feastKeepIterating(float stepScaleKg, int outerCount)
+{
+    // +0x17c0 jb stop if 0xcc < WEPRE; else continue while esi != NBITMA.
+    if (!(stepScaleKg >= FeastWeightPrecisionKg))
+        return false;
+    return outerCount != FeastMaxOuterCount;
 }
 
 } // namespace scap

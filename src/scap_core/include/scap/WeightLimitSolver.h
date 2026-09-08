@@ -62,6 +62,12 @@ WeightStep selectWeightStep(const double *marginsPerConstraint,
                             const double *marginRatePerKg,
                             int constraintCount);
 
+// feasta_+0x8b: (rangeLo + rangeHi) / 2 in single precision, then clamp to
+// statta_[0] / statta_[1]. Replay of the TEST_1 opening trial: 37000 and
+// 90000 → 63500, which is the first weight in that feasta_ loop.
+float feastInitialWeightKg(float rangeLoKg, float rangeHiKg,
+                           float clampLoKg, float clampHiKg);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

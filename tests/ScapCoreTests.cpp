@@ -1214,6 +1214,24 @@ TEST_CASE(filesComplementaryTakeoffWeightsFromSioptaPasses)
     QVERIFY(std::fabs(test2.mtowKg - 74012.461f) < 1e-3f);
     QVERIFY(std::fabs(test2.fieldLengthLimitedKg - 81080.406f) < 1e-3f);
     QVERIFY(std::fabs(test2.obstacleLimitedKg - 74012.461f) < 1e-3f);
+
+    // siop4.trace balota_ arg3: 47, 13, 999, 999. 999 is the unpinned sentinel.
+    QCOMPARE(scap::UnconstrainedConstraintTarget, 999);
+    const int test4Targets[] = {47, 13, 999, 999};
+    QCOMPARE(test4Targets[2], scap::UnconstrainedConstraintTarget);
+    QCOMPARE(test4Targets[3], scap::UnconstrainedConstraintTarget);
+    QVERIFY(test4Targets[1] != scap::UnconstrainedConstraintTarget);
+}
+
+TEST_CASE(startsFeastaAtTheAfmRangeMidpoint)
+{
+    // FINDINGS TEST_1 feasta_ loop opens at 63500 from (37000+90000)/2.
+    QCOMPARE(scap::feastInitialWeightKg(37000.0f, 90000.0f, 37000.0f, 90000.0f),
+             63500.0f);
+    QCOMPARE(scap::feastInitialWeightKg(37000.0f, 90000.0f, 37000.0f, 60000.0f),
+             60000.0f);
+    QCOMPARE(scap::feastInitialWeightKg(37000.0f, 90000.0f, 70000.0f, 90000.0f),
+             70000.0f);
 }
 
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)

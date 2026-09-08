@@ -82,6 +82,11 @@ TakeoffWeightReport reportTakeoffWeights(float lastPass1Kg,
                                          int lastPass1Constraint,
                                          float firstPass2Kg);
 
+// siopta_+0x130 stores this in the balota_/feasta_ target cell. It is outside
+// the constraint vector, so the march is not pinned to a slot. TEST_4 pass-2
+// both enter balota_ with 999 after pass-1 pinned the last MTOW run to 13.
+inline constexpr int UnconstrainedConstraintTarget = 999;
+
 // Where the obstacle band starts. scapta_ tests against this to decide whether
 // to also file which obstacle it was, so it separates the fixed physical
 // constraints from the variable-length obstacle list.

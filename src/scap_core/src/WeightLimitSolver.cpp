@@ -104,4 +104,17 @@ WeightStep selectWeightStep(const double *marginsPerConstraint,
     return step;
 }
 
+float feastInitialWeightKg(float rangeLoKg, float rangeHiKg,
+                           float clampLoKg, float clampHiKg)
+{
+    // fadds of the two AFM-range slots, fdivs by the 2.0 at GOT-0x2dac,
+    // then fcom against statta_[1] and statta_[0] with ja / jb.
+    float mid = static_cast<float>(rangeLoKg + rangeHiKg) / 2.0f;
+    if (!(clampHiKg > mid))
+        mid = clampHiKg;
+    if (!(clampLoKg < mid))
+        mid = clampLoKg;
+    return mid;
+}
+
 } // namespace scap

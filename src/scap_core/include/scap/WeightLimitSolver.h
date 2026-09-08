@@ -111,6 +111,19 @@ float feastDampedNewtonKg(float newtonKg, float weightKg, float afmMaxKg,
 // +0x2eb.
 bool feastKeepIterating(float stepScaleKg, int outerCount);
 
+// sticta_+0xafa / +0xdbc: dwcata_ step is multiplied by GOT−0x2ce8 (0.95)
+// then capped at remaining room to statta_[1]. Inner loop stops when the
+// (relaxed) step is no larger than 0.001 of the abrata_ span, or after
+// sticta_$MAXNBI (10) trial tocata_ calls. The earlier +0x3de site skips
+// the 0.95 and uses 0.006 of the span instead.
+inline constexpr float StictaNewtonRelax = 0.95f;
+inline constexpr float StictaFineStopFraction = 0.001f;
+inline constexpr float StictaCoarseStopFraction = 0.006f;
+inline constexpr int StictaMaxInnerSteps = 10;
+
+float stictaRelaxedNewtonKg(float newtonKg, float weightKg, float afmMaxKg);
+bool stictaNewtonConverged(float newtonKg, float afmRangeKg, float fraction);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

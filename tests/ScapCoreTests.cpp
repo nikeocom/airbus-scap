@@ -1292,6 +1292,30 @@ TEST_CASE(dampsFeastaNewtonByAfmRoomAndHorizon)
     QVERIFY(!scap::feastKeepIterating(100.0f, 15));
 }
 
+TEST_CASE(relaxesStictaNewtonByPointNineFiveThenAfmRoom)
+{
+    QCOMPARE(scap::StictaNewtonRelax, 0.95f);
+    QCOMPARE(scap::StictaFineStopFraction, 0.001f);
+    QCOMPARE(scap::StictaCoarseStopFraction, 0.006f);
+    QCOMPARE(scap::StictaMaxInnerSteps, 10);
+
+    // +0xafa: 1000 * 0.95, remaining to 90000 is huge, so 950 stands.
+    QCOMPARE(scap::stictaRelaxedNewtonKg(1000.0f, 78000.0f, 90000.0f),
+             1000.0f * 0.95f);
+    // Remaining room smaller than the relaxed step: cap at AFM max.
+    QCOMPARE(scap::stictaRelaxedNewtonKg(1000.0f, 89950.0f, 90000.0f), 50.0f);
+
+    // Fine stop: jae when dW <= 0.001 * AFM span.
+    QVERIFY(scap::stictaNewtonConverged(53000.0f * 0.001f, 53000.0f,
+                                        scap::StictaFineStopFraction));
+    QVERIFY(!scap::stictaNewtonConverged(53000.0f * 0.001f + 1.0f, 53000.0f,
+                                         scap::StictaFineStopFraction));
+    // Coarse stop at +0x3de uses 0.006 of the same span.
+    QVERIFY(scap::stictaNewtonConverged(53000.0f * 0.006f, 53000.0f,
+                                        scap::StictaCoarseStopFraction));
+    QVERIFY(!scap::stictaNewtonConverged(400.0f, 53000.0f, scap::StictaCoarseStopFraction));
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

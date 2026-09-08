@@ -165,4 +165,22 @@ bool feastKeepIterating(float stepScaleKg, int outerCount)
     return outerCount != FeastMaxOuterCount;
 }
 
+float stictaRelaxedNewtonKg(float newtonKg, float weightKg, float afmMaxKg)
+{
+    // +0xafa: flds 0.95; fmuls dW; then min with statta_[1]-W.
+    newtonKg *= StictaNewtonRelax;
+    const float roomUpKg = afmMaxKg - weightKg;
+    if (!(roomUpKg > newtonKg))
+        newtonKg = roomUpKg;
+    return newtonKg;
+}
+
+bool stictaNewtonConverged(float newtonKg, float afmRangeKg, float fraction)
+{
+    // fcomp  fraction*(abrata_[1]-abrata_[0])  against dW; jae / not-jb stop.
+    const float limitKg = afmRangeKg * fraction;
+    const float stepKg = newtonKg >= 0.0f ? newtonKg : -newtonKg;
+    return !(limitKg < stepKg);
+}
+
 } // namespace scap

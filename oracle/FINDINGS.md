@@ -1891,7 +1891,33 @@ call sites at `siopta_+0x689` and `siopta_+0x748`:
 `mode` is the literal `siopta_` writes into `0xd8(%esp)` right before the call —
 1, 5 and 4 at the three sites. `tolerance` is one of two literals, 0.025 or
 0.05, chosen by whether the index in `0x98(%esp)` is below 44; the mode-4 site
-also halves the step. `target` is 45 on the first run and 999 afterwards.
+also halves the step.
+
+`target` is the integer at `0x98(%esp)`. `siopta_+0x130` initialises it to
+999 (`0x3e7`). That is outside the constraint vector, so the march is not
+pinned to a slot. On TEST_4 the four `balota_` enters see 47, 13, 999, 999:
+the last pass-1 is pinned to constraint 13 (ASDA / printed 6); both pass-2
+runs keep the 999 sentinel and climb off that binder. An earlier reading
+that the first run was 45 and everything after was 999 was TEST_1's shape,
+not the general one.
+
+`feasta_` is handed that same cell as its first argument (the call at
+`siopta_+0x3a2`). GOT 0x32cc is `usefta_`; `siopta_` tests its low bit to
+choose `fessta_` against `feasta_`. `feasta_+0x8b` starts the weight at
+`(abrata_[0] + abrata_[1]) / 2` (the 2.0 at GOT−0x2dac) and clamps to
+`statta_[0]` / `statta_[1]`. On this aeroplane that midpoint is 63500 kg,
+which is the first trial of the TEST_1 `feasta_` loop already recorded
+above. The loop body (tocata_ / casnta_ / dwcata_ at `feasta_+0x6ce` /
+ficota_) is still the unported MTOW march.
+
+`takopt_` calls `siopta_` then `prdwta_` in a loop, incrementing
+`-0xe4(%ebp)`, until the integer at `-0xf4(%ebp)` equals 6.
+
+`miprta_`, reached after `fistta_` when the pass word is 2, is not only
+the `mxsita_` zero-fill. It calls `tocata_`, `casnta_`, `upcota_`,
+`refpta_` and `ficota_` — a second constraint assembly, which is why the
+second pass-2 `balota_` can bind again at 49812 after the first pass-2
+left 62356 with identical arguments.
 
 Traced on TEST_1, the mode-2 run walks upward from the previous answer in exact
 `step` increments, evaluating through `tocata_` and taking a sensitivity through
@@ -2034,17 +2060,20 @@ weight march. The sources were not published with it.
   pass-2 is OBS 62356.812. The ASDA neural weight belongs under MTOW
   (and under FLLW only when field is the binder), which is why filing it
   as field on TEST_2 looked 10% wrong while the quantity was the MTOW.
-- What `balota_` does. The outer step, targets, and TEST_4 four-run
-  table are read; the 4277-instruction body (tocata_ / casnta_ / ficota_
-  / dwcata_) is not.
+- What `balota_` does. The outer step, targets (999 = unpinned), and TEST_4
+  four-run table are read; the 4277-instruction body (tocata_ / casnta_ /
+  ficota_ / dwcata_) is not. `feasta_`'s start weight is the AFM-range
+  midpoint; its dwcata_ site is read; the casnta_ arrays it needs to
+  step are not.
 - What separates the two pass-2 runs. On TEST_4 they share mode, step,
-  tol, target, start weight and start K1. The first is the complementary
-  OBS/FLLW weight; the second is the extra `RWYSEG` weight (49812 on
-  TEST_4, a copy of MTOW on TEST_1–3). GOT 0x32c8 is `mxsita_`; the
-  pass-2 fill writes 0.0 into it after `fistta_`, and `insita_` already
-  zeros it at each `siopta_` entry, so that fill is not what the first
-  pass-2 `balota_` saw. `miprta_` (also after `fistta_` on pass 2) is
-  the remaining candidate for the second run.
+  tol, target 999, start weight and start K1. The first is the
+  complementary OBS/FLLW weight; the second is the extra `RWYSEG` weight
+  (49812 on TEST_4, a copy of MTOW on TEST_1–3). GOT 0x32c8 is `mxsita_`;
+  the pass-2 fill writes 0.0 into it after `fistta_`, and `insita_`
+  already zeros it at each `siopta_` entry. `miprta_` after that `fistta_`
+  is a full `tocata_` / `casnta_` recompute, so it is the remaining
+  candidate for why the second run binds again. What it writes into the
+  vectors is unread.
 - How V2/Vs is converged. `biroot_` drives it against the first segment
   gradient target, which is read, but the engine still adds a fitted offset to
   `POPT(8)` instead.

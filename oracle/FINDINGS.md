@@ -2047,6 +2047,40 @@ python3 scripts/callgraph.py body feasta_ --out oracle/symbols/feasta.asm
 # +0x24f initial 0xcc; +0x6da caps; +0x17c0 WEPRE / NBITMA
 ```
 
+## `sticta_` relaxes the Newton step by 0.95 and stops on a fraction of the AFM range
+
+`siopta_` calls `sticta_` after `feasta_` returns. There is no 2.0 DATA
+word in `sticta_`. After `dwcata_` the later sites (`+0xafa`, `+0xdbc`)
+do:
+
+    dW *= 0.95          # GOT−0x2ce8
+    dW = min(dW, Wmax − W)   # remaining room to statta_[1]
+    if dW <= 0.001 * (abrata_[1] − abrata_[0]): stop
+    if inner_count >= sticta_$MAXNBI (10): stop
+    W_trial = W + dW
+    tocata_(...)
+
+GOT 0x3124 is `abrata_`, the same AFM-range block `feasta_+0x8b` trisects.
+On this aeroplane that span is 53000 kg, so the fine stop is 53 kg. A
+2 kg Newton step would already have stopped; the 78755.41 / 78757.41
+`setwai_` pair is not an applied `sticta_` step.
+
+The earlier `dwcata_` at `+0x3de` skips the 0.95. It caps at AFM room,
+divides by a local scale that starts as 1.0 (GOT−0x2cd8, `0x58(%esp)`;
+one path later doubles it), then stops when `|dW| <= 0.006 * AFM-range`
+(GOT−0x2ce0, 318 kg here) and writes `.TRUE.` into `estita_` (GOT 0x33f0).
+
+`sticta_$MAXNBI` at 0x6a6cac is the inner-count ceiling of 10
+(`cmpl` against `0x50(%esp)` at `+0xb00`).
+
+Re-check:
+
+```bash
+nm -a SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so | grep 'sticta_\$'
+python3 scripts/callgraph.py body sticta_ --out oracle/symbols/sticta.asm
+# +0xafa / +0xdbc: 0.95 then AFM-room then 0.001*abrata_ range
+```
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
@@ -2120,12 +2154,10 @@ weight march. The sources were not published with it.
   all-engine distance is the longer of the two is worth a second fixture
   before it is relied on.
 - What produces the 2 kg consecutive `setwai_` pairs (TEST_1 78755.41 /
-  78757.41). Settled that they are not `casnta_$DUW`, not a second DATA
-  word in `casnta_`, and not the 2.0 at GOT−0x2dac in `feasta_` (that
-  half damps `dW` by AFM room and `(MAXNBI−iter)/MAXNBI`, and `feasta_`
-  has already closed at 78001.11 on TEST_1). The pair sits in the
-  `sticta_` / `balota_` stretch that walks 78001 up to the printed
-  78755.37.
+  78757.41). Settled that they are not `casnta_$DUW`, not `feasta_`'s
+  2.0 half, and not an applied `sticta_` Newton step (`sticta_` already
+  stops once `|dW| <= 0.001 * AFM-range`, 53 kg here). The pair sits in
+  the `balota_` stretch after `sticta_` returns.
 - Which quantity refinement key 19 names. What it selects is pinned from both
   sides, but the name would say whether the runway is the only thing that ever
   turns it on.

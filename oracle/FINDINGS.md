@@ -2208,6 +2208,80 @@ python3 scripts/callgraph.py body dkcota_ --out oracle/symbols/dkcota.asm
 grep -n 'dkcota_\|lik2ta_\|mokkta_' oracle/run/traces/r_T4.trace
 ```
 
+## `mokkta_` is the ratio test on K, and it marches the margins linearly
+
+`dkcota_` clamps a step it does not propose. What proposes it is `mokkta_`,
+reached only through `refpta_` and from `balota_`'s inner loop. Seven
+arguments, and the register loads at the top give them as
+
+    mokkta_(rate1, rate2, step1, step2, margins, acc1, acc2)
+
+`rate1` is indexed `-0x4(%ebp,%ecx,4)` in the first half and `rate2` the same
+way through `%ecx` in the second; `margins` is `0x18(%esp)` and is read *and
+written* by both halves; `acc1` and `acc2` each take a running total.
+
+Both halves are the same code twice, and each half is itself the same code
+twice, once per sign. The literal pool beside the routine settles what the
+branch is:
+
+| slot | value | role |
+| ---- | ---- | ---- |
+| `GOT−0x2220` | 0.0 | the sign threshold on the step |
+| `GOT−0x222c` | +1e10 | ratio seed, step < 0 |
+| `GOT−0x2230` | +1e-10 | rate gate, step < 0 |
+| `GOT−0x2224` | −1e10 | ratio seed, step > 0 |
+| `GOT−0x2228` | −1e-10 | rate gate, step > 0 |
+
+So a step of exactly zero does nothing, and otherwise:
+
+    step < 0:  over i where rate[i] > +1e-10, keep min(-margin[i]/rate[i]), from +1e10
+    step > 0:  over i where rate[i] < -1e-10, keep max(-margin[i]/rate[i]), from -1e10
+
+with the count `block[0x1c]` behind GOT 0x3378 — the same constraint count
+`dwcata_` and `casnta_` use — and the loop running to `N+1`, one past it.
+
+This is `dwcata_`'s ratio test with the sign of travel deciding which half of
+the constraint set can bind, which is the piece the weight march did not need
+because weight only ever goes up.
+
+Whatever survives is then applied linearly to the whole margin vector:
+
+    margin[i] = margin[i] + step * rate[i]
+
+unrolled four at a time (`+0x138`), with a one-at-a-time tail (`+0x1a3`), and
+the step is added into `acc1` (`+0x1c0`) or `acc2` for the second half. So the
+margins are not recomputed after a K step — they are extrapolated along the
+sensitivities `casnta_` measured, and only the outer `tocata_` refreshes them.
+
+### What is not read, and why
+
+The arithmetic joining the ratio test to the apply is not settled. Read
+straight, `+0xd2` looks like `bound = max(bound, step)` followed at `+0xdd` by
+a test that skips the apply whenever `step >= bound`, which cannot both be
+true; and `+0x102` does `fxch %st(2)` at a point where tracking the x87 stack
+from the entry `flds` gives a depth of only two. The two disagreements are
+almost certainly the same mistake, one missing push somewhere above.
+
+That is worth being plain about rather than guessing past: the seeds, the
+gates, the min/max sense and the linear apply are all unambiguous in the
+instruction stream, but the clamp between them is not, and it is the clamp
+that decides the step. Settling it wants the arrays, which means a run with
+
+    ARRAYS='mokkta_:0:32,mokkta_:4:32' ONLY=mokkta_,dkcota_,lik2ta_ \
+      oracle/trace_case.sh mokk_T4 'EXE test/TEST_4.IN'
+
+and `--returns mokkta_` so the margin vector is dumped on the way out as well
+as in. The docker i386 image was down when this was written, so no such run
+exists yet.
+
+Re-check:
+
+```bash
+python3 scripts/callgraph.py body mokkta_ --out oracle/symbols/mokkta.asm
+# GOT−0x2220 … −0x2230 = 0, −1e10, −1e-10, +1e10, +1e-10
+# +0x138 / +0x2c8 / +0x408 / +0x520 are the four copies of margin += step*rate
+```
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
@@ -2319,8 +2393,11 @@ weight march. The sources were not published with it.
   `dkcota_` sizes a two-sided trust region on each K step from the previous
   move of a constraint margin, `|d|/2 + 1e-4` against the sign and
   `|d|/4 + 1e-4` with it, and 32 traced steps respect it with three exactly on
-  it. What proposes the step it clamps — `mokkta_`'s own arithmetic — is not
-  read, and that is now the narrowest remaining gap on the K1 path.
+  it. What proposes the step it clamps is `mokkta_`, and that is now the
+  narrowest remaining gap: its ratio test, rate gates, seeds and linear
+  `margin += step * rate` apply are read, but the clamp joining test to apply
+  is not, and one missing x87 push is why. It wants an array trace, not more
+  staring.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

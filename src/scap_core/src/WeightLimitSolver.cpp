@@ -218,4 +218,27 @@ bool balotaKeepIterating(int outerCount)
     return outerCount <= BalotaMaxOuterCount;
 }
 
+KStepBounds dkcotaStepBounds(float marginMove)
+{
+    // +0x41 fcom against 0.0 picks the pair of divisors; both branches then
+    // do fdivr followed by fadd of the 1e-4 offset.
+    KStepBounds bounds;
+    if (marginMove > 0.0f) {
+        bounds.upward = marginMove / DkcotaWithDivisor + DkcotaStepOffset;
+        bounds.downward = marginMove / DkcotaAgainstDivisor + DkcotaStepOffset;
+    } else {
+        bounds.upward = marginMove / -DkcotaAgainstDivisor + DkcotaStepOffset;
+        bounds.downward = marginMove / -DkcotaWithDivisor + DkcotaStepOffset;
+    }
+    return bounds;
+}
+
+float dkcotaClampStep(float stepK, KStepBounds bounds)
+{
+    const float cap = stepK > 0.0f ? bounds.upward : bounds.downward;
+    if (std::fabs(stepK) <= cap)
+        return stepK;
+    return stepK > 0.0f ? cap : -cap;
+}
+
 } // namespace scap

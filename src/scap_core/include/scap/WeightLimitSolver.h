@@ -148,6 +148,29 @@ float balotaThreeQuarterNewtonKg(float newtonKg);
 float balotaFicotaToleranceKg();
 bool balotaKeepIterating(int outerCount);
 
+// dkcota_ at 0x2e19d8, called once per balota_ inner iteration at +0x2b76.
+// Threshold 0.0 and offset 1e-4 at GOT−0x21b4 / −0x21b8; the divisors 4, 2,
+// −2 and −4 at GOT−0x21c4 / −0x21c8 / −0x21bc / −0x21c0. Unlike dk1ta_, this
+// is the limiter the fixtures actually run.
+inline constexpr float DkcotaStepOffset = 1.0e-4f;
+inline constexpr float DkcotaAgainstDivisor = 2.0f;
+inline constexpr float DkcotaWithDivisor = 4.0f;
+
+// Largest K move permitted in each direction. Both are positive.
+struct KStepBounds {
+    float upward = DkcotaStepOffset;
+    float downward = DkcotaStepOffset;
+};
+
+// Size the trust region from how far a constraint margin moved on the previous
+// iteration — lik2ta_'s two margin arguments, differenced. There is twice as
+// much room against that move's sign as with it, which is what lets the K
+// search reverse but not run away.
+KStepBounds dkcotaStepBounds(float marginMove);
+
+// Apply the bound the step's own direction selects.
+float dkcotaClampStep(float stepK, KStepBounds bounds);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

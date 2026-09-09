@@ -1340,6 +1340,53 @@ TEST_CASE(capsBalotaNewtonByAfmRoomThenThreeQuarters)
     QVERIFY(!scap::balotaKeepIterating(41));
 }
 
+TEST_CASE(replaysDkcotaKStepBoundsAndTheStepsTheyClamp)
+{
+    QCOMPARE(scap::DkcotaStepOffset, 1.0e-4f);
+    QCOMPARE(scap::DkcotaAgainstDivisor, 2.0f);
+    QCOMPARE(scap::DkcotaWithDivisor, 4.0f);
+
+    const auto close = [](float actual, float expected) {
+        return std::fabs(actual - expected) <= 5.0e-9f + 1.0e-6f * std::fabs(expected);
+    };
+
+    // r_T4.trace 663: dkcota_(+0.009605646, -0.01074663). Both output pairs
+    // are read back off the next call's enter, which prints the same slots.
+    const scap::KStepBounds first = scap::dkcotaStepBounds(0.009605646f);
+    QVERIFY(close(first.upward, 0.002501412f));
+    QVERIFY(close(first.downward, 0.004902823f));
+    const scap::KStepBounds second = scap::dkcotaStepBounds(-0.01074663f);
+    QVERIFY(close(second.upward, 0.005473313f));
+    QVERIFY(close(second.downward, 0.002786657f));
+
+    // 1646: a positive move, and 1750: a negative one small enough that the
+    // 1e-4 offset is most of the answer.
+    const scap::KStepBounds third = scap::dkcotaStepBounds(0.02603711f);
+    QVERIFY(close(third.upward, 0.006609277f));
+    QVERIFY(close(third.downward, 0.01311855f));
+    const scap::KStepBounds fourth = scap::dkcotaStepBounds(-0.000953176f);
+    QVERIFY(close(fourth.upward, 0.000576588f));
+    QVERIFY(close(fourth.downward, 0.000338294f));
+
+    // A margin that did not move leaves only the offset, both ways.
+    const scap::KStepBounds still = scap::dkcotaStepBounds(0.0f);
+    QCOMPARE(still.upward, 1.0e-4f);
+    QCOMPARE(still.downward, 1.0e-4f);
+
+    // The three traced mokkta_ steps that land exactly on their cap. The
+    // step's own sign picks the end, so a fall is held by downward and a
+    // rise by upward.
+    QVERIFY(close(scap::dkcotaClampStep(-0.006f, first), -0.004902823f));
+    QVERIFY(close(scap::dkcotaClampStep(0.0006090685f,
+                                        scap::dkcotaStepBounds(-0.001018137f)),
+                  0.0006090685f));
+    QVERIFY(close(scap::dkcotaClampStep(0.001f, still), 1.0e-4f));
+
+    // Steps that traced under their cap pass through untouched.
+    QVERIFY(close(scap::dkcotaClampStep(-0.004670373f, first), -0.004670373f));
+    QVERIFY(close(scap::dkcotaClampStep(0.005473057f, second), 0.005473057f));
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

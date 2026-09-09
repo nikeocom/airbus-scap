@@ -1316,6 +1316,30 @@ TEST_CASE(relaxesStictaNewtonByPointNineFiveThenAfmRoom)
     QVERIFY(!scap::stictaNewtonConverged(400.0f, 53000.0f, scap::StictaCoarseStopFraction));
 }
 
+TEST_CASE(capsBalotaNewtonByAfmRoomThenThreeQuarters)
+{
+    QCOMPARE(scap::BalotaFineStopFraction, scap::StictaFineStopFraction);
+    QCOMPARE(scap::BalotaNewtonRelax, scap::StictaNewtonRelax);
+    QCOMPARE(scap::BalotaWeightPrecisionKg, 100.0f);
+    QCOMPARE(scap::BalotaFicotaTen, 10.0f);
+    QCOMPARE(scap::BalotaMaxOuterCount, 40);
+    QCOMPARE(scap::balotaFicotaToleranceKg(), 10.0f);
+
+    // +0x1275: remaining to 90000 is 11244.63, so a 200 kg step stands.
+    QCOMPARE(scap::balotaCappedNewtonKg(200.0f, 78755.367f, 90000.0f), 200.0f);
+    QCOMPARE(scap::balotaCappedNewtonKg(200.0f, 89950.0f, 90000.0f), 50.0f);
+
+    // Fine threshold on this aeroplane: 0.001 * 53000, same jae as sticta_.
+    QVERIFY(scap::balotaNewtonIsFine(53000.0f * 0.001f, 53000.0f));
+    QVERIFY(!scap::balotaNewtonIsFine(53000.0f * 0.001f + 1.0f, 53000.0f));
+
+    // +0x344a on a coarse step: 200 * 3/4 before the trial tocata_.
+    QCOMPARE(scap::balotaThreeQuarterNewtonKg(200.0f), 150.0f);
+
+    QVERIFY(scap::balotaKeepIterating(40));
+    QVERIFY(!scap::balotaKeepIterating(41));
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

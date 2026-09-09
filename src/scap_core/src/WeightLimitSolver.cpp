@@ -183,4 +183,39 @@ bool stictaNewtonConverged(float newtonKg, float afmRangeKg, float fraction)
     return !(limitKg < stepKg);
 }
 
+float balotaCappedNewtonKg(float newtonKg, float weightKg, float afmMaxKg)
+{
+    // +0x1275 / +0x3406: flds statta_[1]; fsubs W; min with dW.
+    const float roomUpKg = afmMaxKg - weightKg;
+    if (!(roomUpKg > newtonKg))
+        newtonKg = roomUpKg;
+    return newtonKg;
+}
+
+bool balotaNewtonIsFine(float newtonKg, float afmRangeKg)
+{
+    // +0x128e jb to tapota_ when 0.001*range < dW; +0x343d ja away when
+    // 0.001*range > dW. Same predicate as sticta_'s fine stop.
+    return stictaNewtonConverged(newtonKg, afmRangeKg, BalotaFineStopFraction);
+}
+
+float balotaThreeQuarterNewtonKg(float newtonKg)
+{
+    // +0x344a: fmuls 3.0; fdivs 4.0 into 0x12c before tocata_.
+    return newtonKg * BalotaThreeQuarterNumerator / BalotaThreeQuarterDenominator;
+}
+
+float balotaFicotaToleranceKg()
+{
+    // +0x1d7c: flds WEPRE; fdivs 10.0; fstps 0x198; that cell is ficota_'s
+    // tolerance argument when methta_[0] != 2.
+    return BalotaWeightPrecisionKg / BalotaFicotaTen;
+}
+
+bool balotaKeepIterating(int outerCount)
+{
+    // +0x24c2: cmpl MAXNBI, 0xe4(%esp); jle continue.
+    return outerCount <= BalotaMaxOuterCount;
+}
+
 } // namespace scap

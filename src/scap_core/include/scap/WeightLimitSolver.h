@@ -124,6 +124,30 @@ inline constexpr int StictaMaxInnerSteps = 10;
 float stictaRelaxedNewtonKg(float newtonKg, float weightKg, float afmMaxKg);
 bool stictaNewtonConverged(float newtonKg, float afmRangeKg, float fraction);
 
+// balota_+0x126a / +0x33f7 after dwcata_: cap at remaining room to
+// statta_[1], then test against 0.001 of the abrata_ span (GOT−0x30c8,
+// same fraction as sticta_'s fine stop). A coarse step stays on the
+// outer march; a fine one enters close-in. The second site then scales
+// the surviving (coarse) step by 3/4 (GOT−0x30cc / GOT−0x30d0).
+inline constexpr float BalotaFineStopFraction = 0.001f;
+inline constexpr float BalotaThreeQuarterNumerator = 3.0f;
+inline constexpr float BalotaThreeQuarterDenominator = 4.0f;
+// GOT−0x30f0, same 0.95 as sticta_ but a different literal pool. Applied
+// when methta_[0]==2; not an AFM-room cap of its own.
+inline constexpr float BalotaNewtonRelax = 0.95f;
+// balota_$WEPRE at 0x6a6b00. Divided by the 10.0 at GOT−0x3098 and handed
+// to ficota_ when methta_[0] is not 2.
+inline constexpr float BalotaWeightPrecisionKg = 100.0f;
+inline constexpr float BalotaFicotaTen = 10.0f;
+// balota_$MAXNBI at 0x6a6af8. Outer counter in 0xe4(%esp); jle keeps going.
+inline constexpr int BalotaMaxOuterCount = 40;
+
+float balotaCappedNewtonKg(float newtonKg, float weightKg, float afmMaxKg);
+bool balotaNewtonIsFine(float newtonKg, float afmRangeKg);
+float balotaThreeQuarterNewtonKg(float newtonKg);
+float balotaFicotaToleranceKg();
+bool balotaKeepIterating(int outerCount);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

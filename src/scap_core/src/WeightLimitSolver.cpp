@@ -1,5 +1,6 @@
 #include "scap/WeightLimitSolver.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -239,6 +240,41 @@ float dkcotaClampStep(float stepK, KStepBounds bounds)
     if (std::fabs(stepK) <= cap)
         return stepK;
     return stepK > 0.0f ? cap : -cap;
+}
+
+float mokktaApplyResidual(float residualK,
+                          const float *ratePerK,
+                          float *marginsPerConstraint,
+                          int constraintCount)
+{
+    if (residualK == 0.0f || ratePerK == nullptr || marginsPerConstraint == nullptr)
+        return 0.0f;
+
+    // Which half of the constraint set can bind is decided by the direction of
+    // travel, so the gate, the seed and the sense of the test all flip.
+    const bool positive = residualK > 0.0f;
+    const float gate = positive ? -MokktaRateGate : MokktaRateGate;
+    float bound = positive ? -MokktaRatioSeed : MokktaRatioSeed;
+    for (int i = 0; i < constraintCount; ++i) {
+        const float rate = ratePerK[i];
+        if (positive ? !(rate < gate) : !(rate > gate))
+            continue;
+        const float candidate = -marginsPerConstraint[i] / rate;
+        if (positive ? candidate > bound : candidate < bound)
+            bound = candidate;
+    }
+
+    // +0x262 / +0xd2 clamp against the 0.0 still held in %st, and +0x26d /
+    // +0xdd leaves without touching anything when that clamp bites.
+    bound = positive ? std::min(bound, 0.0f) : std::max(bound, 0.0f);
+    if (bound == 0.0f)
+        return 0.0f;
+
+    const float applied = positive ? std::max(bound, -residualK)
+                                   : std::min(bound, -residualK);
+    for (int i = 0; i < constraintCount; ++i)
+        marginsPerConstraint[i] += applied * ratePerK[i];
+    return applied;
 }
 
 } // namespace scap

@@ -1387,6 +1387,67 @@ TEST_CASE(replaysDkcotaKStepBoundsAndTheStepsTheyClamp)
     QVERIFY(close(scap::dkcotaClampStep(0.005473057f, second), 0.005473057f));
 }
 
+// mokkw_T2.trace, fourth mokkta_ call, rate and margin vectors as dumped on
+// entry. Slots 44 and 45 are the ones whose margins are positive.
+static const float Mokkta2Rate[] = {
+    0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    7426.51318f, 7322.26514f, 1.21819973f, 1.18136406f, -80.2841187f,
+    -7360.83936f, -7360.83936f, -1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    -79.8797607f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    79.8797607f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+    -62.0908699f, -169.009201f,
+};
+static const float Mokkta2Margin[] = {
+    0.0f, 0.0f, -877.139771f, -840.418396f, -214.021835f, -216.219177f,
+    -22.0225658f, -20.8353195f, -0.563111842f, -1.0e10f, -1.0e10f,
+    -0.0513909943f, 0.0f, -182.227554f, -2.12930846f, -2.20518875f,
+    -17.4525242f, -200.10759f, -0.107592784f, -0.00166135491f,
+    -0.00299558812f, -1.0e10f, -1.0e10f, -1.0e10f, -1.0e10f, -23.0027046f,
+    -1.0e10f, -101.567047f, -1.0e10f, -698.001892f, -0.523593724f,
+    -0.523593724f, -0.523593724f, -1.0e10f, -25.8673115f, -9999926.0f,
+    -9999919.0f, -10000079.0f, -81.4297028f, -10000079.0f, -81.4297028f,
+    -912.554138f, -86.4458542f, -1.0e10f, 1.84045959f, 4.57730675f,
+};
+
+TEST_CASE(replaysMokktaRatioTestAndMarginMarch)
+{
+    QCOMPARE(scap::MokktaRateGate, 1.0e-10f);
+    QCOMPARE(scap::MokktaRatioSeed, 1.0e10f);
+
+    const auto close = [](float actual, float expected) {
+        return std::fabs(actual - expected) <= 1.0e-9f + 2.0e-5f * std::fabs(expected);
+    };
+    const int width = static_cast<int>(sizeof Mokkta2Rate / sizeof *Mokkta2Rate);
+
+    // The residual handed in is +7.570728e-05 and the count read off the apply
+    // loop is 26. What comes back opposes the residual and is smaller than it,
+    // so a constraint bound the move rather than the residual running out.
+    std::vector<float> margins(Mokkta2Margin, Mokkta2Margin + width);
+    const float applied =
+        scap::mokktaApplyResidual(7.570728e-05f, Mokkta2Rate, margins.data(), 26);
+    QVERIFY(close(applied, -1.46169187e-05f));
+
+    // Slot 18 is the binder, and the march lands it exactly on zero.
+    QVERIFY(std::fabs(margins[18]) < 1.0e-7f);
+    QVERIFY(close(margins[20], -0.00301020499f));
+    // Slots past the count are left alone even though their rates are large.
+    QCOMPARE(margins[44], Mokkta2Margin[44]);
+    QCOMPARE(margins[45], Mokkta2Margin[45]);
+
+    // The count is load-bearing, not cosmetic: taken all the way to 46, the
+    // positive margins in 44 and 45 win the ratio test and shut the step,
+    // which is not what the original did on this call.
+    std::vector<float> wide(Mokkta2Margin, Mokkta2Margin + width);
+    QCOMPARE(scap::mokktaApplyResidual(7.570728e-05f, Mokkta2Rate, wide.data(), width),
+             0.0f);
+    QCOMPARE(wide[18], Mokkta2Margin[18]);
+
+    // A residual of zero is the one case that skips both halves outright.
+    std::vector<float> still(Mokkta2Margin, Mokkta2Margin + width);
+    QCOMPARE(scap::mokktaApplyResidual(0.0f, Mokkta2Rate, still.data(), 26), 0.0f);
+    QCOMPARE(still[18], Mokkta2Margin[18]);
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

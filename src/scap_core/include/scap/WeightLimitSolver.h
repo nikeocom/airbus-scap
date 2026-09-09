@@ -171,6 +171,29 @@ KStepBounds dkcotaStepBounds(float marginMove);
 // Apply the bound the step's own direction selects.
 float dkcotaClampStep(float stepK, KStepBounds bounds);
 
+// mokkta_ at 0x2e072c, reached from balota_ through refpta_ once per inner
+// iteration. It runs twice per call, once for each K, over a margin vector the
+// two halves share — the second sees what the first left behind.
+//
+// Rate gate and ratio seed come from GOT−0x2228 / −0x2224 for a positive
+// residual and GOT−0x2230 / −0x222c for a negative one. The 0.0 at
+// GOT−0x2220 is pushed once and stays on the x87 stack for both halves.
+inline constexpr float MokktaRateGate = 1.0e-10f;
+inline constexpr float MokktaRatioSeed = 1.0e10f;
+
+// Take a ratio test over the constraints and remove as much of a K residual as
+// they allow, marching the margins along their sensitivities in place.
+//
+// The change returned always *opposes* residualK: the argument is an amount to
+// undo, not a move to make, which is why dkcota_ caps it beforehand. Returns
+// zero and leaves the margins alone when the ratio test finds no room.
+// constraintCount is block[0x1c], which the original re-reads on entry and
+// which is not the same on every call.
+float mokktaApplyResidual(float residualK,
+                          const float *ratePerK,
+                          float *marginsPerConstraint,
+                          int constraintCount);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

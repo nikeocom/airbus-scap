@@ -2253,26 +2253,68 @@ the step is added into `acc1` (`+0x1c0`) or `acc2` for the second half. So the
 margins are not recomputed after a K step — they are extrapolated along the
 sensitivities `casnta_` measured, and only the outer `tocata_` refreshes them.
 
-### What is not read, and why
+### The clamp, and the 0.0 that stays on the x87 stack
 
-The arithmetic joining the ratio test to the apply is not settled. Read
-straight, `+0xd2` looks like `bound = max(bound, step)` followed at `+0xdd` by
-a test that skips the apply whenever `step >= bound`, which cannot both be
-true; and `+0x102` does `fxch %st(2)` at a point where tracking the x87 stack
-from the entry `flds` gives a depth of only two. The two disagreements are
-almost certainly the same mistake, one missing push somewhere above.
+The clamp read as two contradictory tests until the stack was counted
+properly. The threshold at `GOT−0x2220` is pushed once at `+0x3d` and is
+**never popped between the halves**: it is still in `%st` when the second half
+compares `*step2` against it at `+0x35e`. That is the missing push, and with a
+depth of three rather than two every comparison lands on a different operand
+than it first appeared to. `+0xd2` is not `max(bound, step)`, it is
+`max(bound, 0.0)`; `+0xdd` does not test the step, it tests the bound against
+zero; and only `+0x102` compares against the step at all.
 
-That is worth being plain about rather than guessing past: the seeds, the
-gates, the min/max sense and the linear apply are all unambiguous in the
-instruction stream, but the clamp between them is not, and it is the clamp
-that decides the step. Settling it wants the arrays, which means a run with
+Corrected, one half is:
 
-    ARRAYS='mokkta_:0:32,mokkta_:4:32' ONLY=mokkta_,dkcota_,lik2ta_ \
-      oracle/trace_case.sh mokk_T4 'EXE test/TEST_4.IN'
+    if step == 0: nothing
+    positive = step > 0
+    gate  = positive ? -1e-10 : +1e-10
+    bound = positive ? -1e10  : +1e10
+    for i in 1..N:
+        if positive ? rate[i] < gate : rate[i] > gate:
+            c = -margin[i] / rate[i]
+            bound = positive ? max(bound, c) : min(bound, c)
+    bound = positive ? min(bound, 0.0) : max(bound, 0.0)
+    if bound == 0: nothing
+    applied = positive ? max(bound, -step) : min(bound, -step)
+    for i in 1..N: margin[i] += applied * rate[i]
+    acc += applied
 
-and `--returns mokkta_` so the margin vector is dumped on the way out as well
-as in. The docker i386 image was down when this was written, so no such run
-exists yet.
+Note the sign: `applied` always **opposes** the step handed in, and its
+magnitude is `min(|bound|, |step|)`. So the argument is not a proposed move at
+all, it is a residual to be removed, and `mokkta_` removes as much of it as
+the constraints allow. That closes the loop with `dkcota_`, which caps the
+residual before it arrives.
+
+Verified on `mokkw_T2` and `mokkw_T4`, traced with the margin and rate vectors
+dumped on entry and exit: **34 of 34 K steps and 726 of 726 margin values
+reproduce**, the margins to within float rounding. The constraint count is not
+fixed — it is `block[0x1c]`, read at entry — so it was taken per call from the
+apply loop alone, as the last slot whose margin moves, and then used to
+predict the step, which keeps the check off its own answer.
+
+The one call that first looked like a counter-example is what pins that count.
+On `mokk_T2`'s fourth call, slots 44 and 45 hold *positive* margins against
+negative rates, so they would win the ratio test and shut the step; the
+observed step instead comes from slot 18. Their margins do not move during the
+apply either, though their rates are −169 and would have moved them by
+0.0025 — so the loop provably never reached them, and the count on that call
+is smaller than on the others. The disagreement is evidence for the per-call
+count rather than against the rule.
+
+Re-check:
+
+```bash
+python3 scripts/gen_tracer.py --symbols dkcota_ lik2ta_ --returns mokkta_ \
+    --out oracle/trace_gen.c
+ARGS=6 ONLY=mokkta_,dkcota_,lik2ta_ \
+  ARRAYS='mokkta_:0:72,mokkta_:1:72,mokkta_:4:72,mokkta_:5:1,mokkta_:6:1' \
+  oracle/trace_case.sh mokkw_T4 'EXE test/TEST_4.IN'
+# traced .OUT is byte-identical to r_T4.OUT / a4_T4.OUT / cv_TEST_4.OUT
+```
+
+Dumping fewer than 49 elements truncates the vectors on TEST_4 and makes the
+count look like exactly 48; 72 is enough for every call seen.
 
 Re-check:
 
@@ -2393,11 +2435,12 @@ weight march. The sources were not published with it.
   `dkcota_` sizes a two-sided trust region on each K step from the previous
   move of a constraint margin, `|d|/2 + 1e-4` against the sign and
   `|d|/4 + 1e-4` with it, and 32 traced steps respect it with three exactly on
-  it. What proposes the step it clamps is `mokkta_`, and that is now the
-  narrowest remaining gap: its ratio test, rate gates, seeds and linear
-  `margin += step * rate` apply are read, but the clamp joining test to apply
-  is not, and one missing x87 push is why. It wants an array trace, not more
-  staring.
+  it. What proposes the step it clamps is `mokkta_`, and that is now read
+  whole and verified against traced margin vectors: a two-sided ratio test
+  whose result opposes the residual handed in, then a linear
+  `margin += applied * rate` march. What remains on this path is not the
+  arithmetic but the plumbing — which vector `balota_` fills as the residual
+  before `dkcota_` caps it, and how `refpta_` picks the two rate arrays.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

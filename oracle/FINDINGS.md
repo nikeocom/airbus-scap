@@ -2127,6 +2127,87 @@ python3 scripts/callgraph.py body balota_ --out oracle/symbols/balota.asm
 # +0x344a 3/4; +0x1d7c WEPRE/10 into ficota_ unless methta_[0]==2
 ```
 
+## `dkcota_` is the K step limiter, and unlike `dk1ta_` the fixtures run it
+
+The K1 search was last left with its mechanism read but unreachable:
+`dk1ta_`'s ratio test and `ouprta_`'s damping are decoded, and no fixture
+takes that path. The path the fixtures do take runs through `balota_`, and
+the routine it uses there is `dkcota_`, called once per inner iteration at
+`balota_+0x2b76`. It had not been read.
+
+It is small enough to take whole — 82 instructions, no calls, six arguments,
+two in and four out:
+
+    dkcota_(x, y, upX, downX, upY, downY)
+
+    if x > 0:  upX = x/4 + 1e-4 ;  downX = x/2 + 1e-4
+    else:      upX = x/-2 + 1e-4 ; downX = x/-4 + 1e-4
+    # and the same, on the same threshold, for y into upY / downY
+
+Every constant comes from the literal pool beside the routine: the threshold
+at `GOT−0x21b4` is 0.0, the offset at `GOT−0x21b8` is 1e-4, and the four
+divisors are 4.0, 2.0, −2.0 and −4.0 at `GOT−0x21c4`, `GOT−0x21c8`,
+`GOT−0x21bc` and `GOT−0x21c0`. Both outputs are always positive, so what the
+sign of the input decides is only which of the two gets the half and which
+the quarter.
+
+Written without the branch: the input is a signed amount, and the routine
+returns `|x|/2 + 1e-4` as the allowance **against** its sign and `|x|/4 + 1e-4`
+as the allowance **with** it. Twice as much room to come back as to keep going,
+which is what an oscillating search needs — and the K1 trace on TEST_4 does
+oscillate, 1.0, 0.98149, 0.99039, 1.0, 0.99533.
+
+### Where the input comes from, and what the outputs bound
+
+`balota_`'s inner loop, straight off a traced run:
+
+    chseta_ → lik2ta_ → dkcota_ → refpta_ → mokkta_ → tocata_ → … → ficota_ → tocota_
+
+`lik2ta_` is called immediately before with a pair of margins in its second
+and third arguments, and `dkcota_`'s second input is their difference:
+
+| call (`r_T4`) | `lik2ta_` arg2 | arg3 | arg3 − arg2 | `dkcota_` y |
+| ---- | ---- | ---- | ---- | ---- |
+| 471/472 | −0.259276 | −0.2414991 | +0.0177769 | +0.01777694 |
+| 662/663 | −0.249915 | −0.2606616 | −0.0107466 | −0.01074663 |
+| 1515/1516 | −0.1463718 | −0.1681733 | −0.0218015 | −0.02180149 |
+| 1645/1646 | −0.1681733 | −0.2005841 | −0.0324108 | −0.03241077 |
+| 1749/1750 | −0.1681733 | −0.1685323 | −0.000359 | −0.0003589264 |
+| 1879/1880 | −0.1685323 | −0.1847377 | −0.0162054 | −0.01620538 |
+
+So the amount being halved and quartered is how far a constraint's margin
+moved on the previous iteration, not how far K moved. The trust region is
+sized by the constraint, not by the variable.
+
+The four outputs then bound `mokkta_`'s third and fourth arguments — the two
+K steps — one pair each, and the sign of the step picks which end applies.
+Over every `dkcota_`/`mokkta_` pair in the `r_T1`, `r_T3` and `r_T4` traces,
+32 step/cap pairs, nothing exceeds its cap and three land exactly on it:
+
+| case | step | cap for that direction | |
+| ---- | ---- | ---- | ---- |
+| T3 | +0.0001 | 0.0001 | on the cap |
+| T4 | −0.004902823 | 0.004902823 | on the cap |
+| T4 | +0.0006090685 | 0.0006090685 | on the cap |
+| T4 | +0.008575749 | 0.009356865 | under |
+| T4 | +0.005473057 | 0.005473315 | under |
+
+The three exact hits are what make this a clamp rather than a coincidence:
+`0.0006090685` is `|−0.001018137|/2 + 1e-4` to every digit the trace prints,
+and it is the step that was taken.
+
+This is the first piece of the K march that is both read and exercised by the
+fixtures. It does not say what proposes the step — that is still open — but it
+does say what the step is never allowed to be.
+
+Re-check:
+
+```bash
+python3 scripts/callgraph.py body dkcota_ --out oracle/symbols/dkcota.asm
+# threshold/offset/divisors at GOT−0x21b4 … −0x21c8 = 0, 1e-4, −2, −4, 4, 2
+grep -n 'dkcota_\|lik2ta_\|mokkta_' oracle/run/traces/r_T4.trace
+```
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
@@ -2234,7 +2315,12 @@ weight march. The sources were not published with it.
   The converged value is at least no longer a mystery to read: it is
   `siopta_$TABOPT[21]`, 0.968945622 on TEST_4 against a printed 0.96894759, and
   its margins put it 0.031 clear of `K1MAX` and 0.129 clear of `K1MIN`, so no
-  bound is holding it.
+  bound is holding it. The limiter on that path is now read and is exercised:
+  `dkcota_` sizes a two-sided trust region on each K step from the previous
+  move of a constraint margin, `|d|/2 + 1e-4` against the sign and
+  `|d|/4 + 1e-4` with it, and 32 traced steps respect it with three exactly on
+  it. What proposes the step it clamps — `mokkta_`'s own arithmetic — is not
+  read, and that is now the narrowest remaining gap on the K1 path.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

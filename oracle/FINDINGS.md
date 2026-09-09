@@ -2081,6 +2081,52 @@ python3 scripts/callgraph.py body sticta_ --out oracle/symbols/sticta.asm
 # +0xafa / +0xdbc: 0.95 then AFM-room then 0.001*abrata_ range
 ```
 
+## `balota_` damps both `dwcata_` sites by AFM room and 0.001 of range, then 3/4
+
+`balota_` calls `dwcata_` twice (`+0x126a` and `+0x33f7`). Both sites
+then do the same first two things `sticta_+0xafa` does, against the same
+blocks:
+
+    dW = min(dW, Wmax − W)          # statta_[1] at GOT 0x3378
+    fine = 0.001 * (abrata_[1] − abrata_[0])   # GOT−0x30c8; GOT 0x3124
+
+On this aeroplane `fine` is again 53 kg. The jump sense is the close-in
+test, not `sticta_`'s loop-stop: the first site `jb`s to `tapota_` when
+`fine < dW` (still a coarse step), and falls into the linearized apply
+plus `tocota_` once `dW` is already no larger than `fine`. The second
+site `ja`s away when `fine > dW` and otherwise scales the surviving step
+by 3/4 before the trial `tocata_`:
+
+    dW *= 3.0 / 4.0     # GOT−0x30cc / GOT−0x30d0
+    W_trial = W + dW
+
+`methta_` (GOT 0x33b4) splits the first site's continuation. When
+`methta_[0] == 2` it takes the 0.95 path (`GOT−0x30f0`, the same value as
+`sticta_`'s `GOT−0x2ce8` but a different pool): `W + 0.95 * …` into a
+trial for `tocata_`. When it is not 2, `ficota_` is handed
+
+    balota_$WEPRE / 10.0    # 100.0 at 0x6a6b00; 10.0 at GOT−0x3098
+
+so the feasibility tolerance is 10 kg, not 2 kg. The outer counter in
+`0xe4(%esp)` is compared `cmpl` against `balota_$MAXNBI` (40 at 0x6a6af8)
+and `jle`s to keep iterating.
+
+The 2.0 at GOT−0x309c is still not a 2 kg probe. After `refpta_` it is
+stored into `0x154(%esp)` when `0x78(%esp)` is zero, and 1.5
+(`GOT−0x30d8`) when that flag is set — a factor, sitting in a scratch
+cell that also holds the 1e10 sentinel at `+0x506`. The same 2.0 is a
+half-divisor at `+0x2448` (`fdivs` of `0x11c` after `mecata_`). Neither
+site writes a +2 kg `setwai_` step.
+
+Re-check:
+
+```bash
+nm -a SCAP_LINUX+WIN/SCAP-LINUX-SO/scap_octopus_linux.so | grep 'balota_\$'
+python3 scripts/callgraph.py body balota_ --out oracle/symbols/balota.asm
+# +0x126a / +0x33f7 dwcata_ then AFM-room then 0.001*abrata_ range
+# +0x344a 3/4; +0x1d7c WEPRE/10 into ficota_ unless methta_[0]==2
+```
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
@@ -2155,9 +2201,12 @@ weight march. The sources were not published with it.
   before it is relied on.
 - What produces the 2 kg consecutive `setwai_` pairs (TEST_1 78755.41 /
   78757.41). Settled that they are not `casnta_$DUW`, not `feasta_`'s
-  2.0 half, and not an applied `sticta_` Newton step (`sticta_` already
-  stops once `|dW| <= 0.001 * AFM-range`, 53 kg here). The pair sits in
-  the `balota_` stretch after `sticta_` returns.
+  2.0 half, not an applied `sticta_` Newton step, and not `balota_`'s
+  2.0 literal either: that word is a half-divisor and, with 1.5, a
+  factor into `0x154` after `refpta_`. `balota_`'s close-in around
+  `dwcata_` uses the 53 kg fine threshold (0.001 of AFM range), a 3/4
+  scale, and a 10 kg `ficota_` tolerance (`WEPRE/10`). The pair still
+  sits in the `balota_` stretch after `sticta_` returns.
 - Which quantity refinement key 19 names. What it selects is pinned from both
   sides, but the name would say whether the runway is the only thing that ever
   turns it on.
@@ -2198,8 +2247,11 @@ weight march. The sources were not published with it.
   (and under FLLW only when field is the binder), which is why filing it
   as field on TEST_2 looked 10% wrong while the quantity was the MTOW.
 - What `balota_` does. The outer step, targets (999 = unpinned), and TEST_4
-  four-run table are read; the 4277-instruction body (tocata_ / casnta_ /
-  ficota_ / dwcata_) is not. `feasta_`'s start weight is the AFM-range
+  four-run table are read. Both `dwcata_` sites now have their AFM-room
+  cap, 0.001-of-range close-in test, 3/4 scale, `WEPRE/10` `ficota_`
+  tolerance and `MAXNBI` = 40. The rest of the 4277-instruction body
+  (tocata_ / casnta_ / the method-2 0.95 stack arithmetic / the 3180 kg
+  march itself) is not. `feasta_`'s start weight is the AFM-range
   midpoint; its dwcata_ site is read; the casnta_ arrays it needs to
   step are not.
 - What separates the two pass-2 runs. On TEST_4 they share mode, step,

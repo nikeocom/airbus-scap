@@ -14,12 +14,14 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <limits>
 #include <memory>
 #include <system_error>
 #include <unordered_map>
+#include <vector>
 
 namespace scap {
 namespace {
@@ -182,6 +184,136 @@ double familyBankUpperWeightKg(const std::string &precalcFile)
         : 90000.0;
 }
 
+double evaluatePrecalcGoverning(const PrecalcBank &bank,
+                                const ScapCase &scapCase,
+                                const int *groupCodes,
+                                int groupCount,
+                                const PrecalcQuery &query,
+                                double trialWeightKg)
+{
+    const auto inputs = buildPrecalcInputs(scapCase, trialWeightKg, query);
+    double governing = -std::numeric_limits<double>::infinity();
+    bool any = false;
+    for (int i = 0; i < groupCount; ++i) {
+        const int code = groupCodes[i];
+        if (bank.groupByCode(code) == nullptr)
+            continue;
+        bool ok = false;
+        const double value = bank.evaluateGroup(code, inputs, &ok,
+                                                NeuralActivation::SoftSign,
+                                                precalcBlock(bank, code, query.conditionCode));
+        if (!ok)
+            return std::numeric_limits<double>::quiet_NaN();
+        governing = std::max(governing, value);
+        any = true;
+    }
+    return any ? governing : std::numeric_limits<double>::quiet_NaN();
+}
+
+// One distance family the field march walks. groupCodes are the neural-bank
+// pair (engine-out, all-engine); constraintSlot is the 1-based calcta_
+// position reportTakeoffWeights wants (13 = ASDA, printed 6).
+struct FieldFamily {
+    int groupCodes[2];
+    double available;
+    int constraintSlot;
+};
+
+struct FeastFieldLimit {
+    double weightKg = std::numeric_limits<double>::quiet_NaN();
+    int constraintSlot = 0;
+};
+
+// feasta_+0x8b start, casnta_$DUW probe, dwcata_ step, then the feast / sticta /
+// balota dampers. Replaces taking min of three independent biroot_ solves.
+FeastFieldLimit marchFieldWeight(const PrecalcBank &bank,
+                                 const ScapCase &scapCase,
+                                 const FieldFamily *families,
+                                 int familyCount,
+                                 double afmMinKg,
+                                 double afmMaxKg,
+                                 const PrecalcQuery &query)
+{
+    FeastFieldLimit result;
+    if (families == nullptr || familyCount <= 0)
+        return result;
+
+    const float afmMin = static_cast<float>(afmMinKg);
+    const float afmMax = static_cast<float>(afmMaxKg);
+    float weight = feastInitialWeightKg(afmMin, afmMax, afmMin, afmMax);
+    float stepScale = feastInitialStepScaleKg(weight, afmMin);
+    const float afmRange = afmMax - afmMin;
+    int outer = 1;
+    int iteration = 0;
+    std::vector<double> margins(static_cast<std::size_t>(familyCount), 0.0);
+    std::vector<double> rates(static_cast<std::size_t>(familyCount), 0.0);
+
+    auto fillMargins = [&](float atKg, std::vector<double> &out) -> bool {
+        for (int i = 0; i < familyCount; ++i) {
+            if (!(families[i].available > 0.0)) {
+                out[static_cast<std::size_t>(i)] = 0.0;
+                continue;
+            }
+            const double quantity = evaluatePrecalcGoverning(
+                bank, scapCase, families[i].groupCodes, 2, query, atKg);
+            if (!std::isfinite(quantity))
+                return false;
+            // dwcata_ A: residual that is negative when feasible and grows
+            // with weight as the distance climbs toward the declared limit.
+            out[static_cast<std::size_t>(i)] = quantity - families[i].available;
+        }
+        return true;
+    };
+
+    while (feastKeepIterating(stepScale, outer)) {
+        if (!fillMargins(weight, margins))
+            return result;
+        const CasntaWeightProbe probe = casntaWeightProbe(weight, afmMax);
+        std::vector<double> probed(static_cast<std::size_t>(familyCount), 0.0);
+        if (!fillMargins(probe.trialWeightKg, probed))
+            return result;
+        for (int i = 0; i < familyCount; ++i) {
+            if (!(probe.deltaKg > 0.0f) || families[i].available <= 0.0)
+                rates[static_cast<std::size_t>(i)] = 0.0;
+            else
+                rates[static_cast<std::size_t>(i)] =
+                    (probed[static_cast<std::size_t>(i)]
+                     - margins[static_cast<std::size_t>(i)])
+                    * static_cast<double>(probe.rateSign)
+                    / static_cast<double>(probe.deltaKg);
+        }
+        const WeightStep step = selectWeightStep(margins.data(), rates.data(),
+                                                 familyCount);
+        if (!(step.deltaKg < 1.0e9) || step.limitationCode < 1
+            || step.limitationCode > familyCount)
+            break;
+        result.constraintSlot = families[step.limitationCode - 1].constraintSlot;
+        float newtonKg = feastDampedNewtonKg(static_cast<float>(step.deltaKg),
+                                             weight, afmMax, stepScale,
+                                             iteration);
+        if (stictaNewtonConverged(newtonKg, afmRange, StictaFineStopFraction))
+            break;
+        newtonKg = stictaRelaxedNewtonKg(newtonKg, weight, afmMax);
+        newtonKg = balotaCappedNewtonKg(newtonKg, weight, afmMax);
+        if (!balotaNewtonIsFine(newtonKg, afmRange))
+            newtonKg = balotaThreeQuarterNewtonKg(newtonKg);
+        weight += newtonKg;
+        if (!(afmMax > weight))
+            weight = afmMax;
+        if (!(afmMin < weight))
+            weight = afmMin;
+        stepScale = feastInitialStepScaleKg(weight, afmMin);
+        ++iteration;
+        ++outer;
+        if (!balotaKeepIterating(outer))
+            break;
+    }
+    if (result.constraintSlot <= 0)
+        return result;
+    result.weightKg = weight;
+    return result;
+}
+
 // Solve for the weight at which the governing quantity reaches targetValue.
 // A field length is the greater of its engine-out and its all-engines case
 // (CS-25.105), so those come in as a pair of group codes and the residual
@@ -208,18 +340,9 @@ double solvePrecalcWeightLimit(const PrecalcBank &bank,
     problem.targetValue = targetValue;
     problem.weightToleranceKg = 0.01;
     problem.valueAtWeight = [&](double trialWeightKg) {
-        const auto inputs = buildPrecalcInputs(scapCase, trialWeightKg, query);
-        double governing = -std::numeric_limits<double>::infinity();
-        for (const int code : present) {
-            bool ok = false;
-            const double value = bank.evaluateGroup(code, inputs, &ok,
-                                                    NeuralActivation::SoftSign,
-                                                    precalcBlock(bank, code, query.conditionCode));
-            if (!ok)
-                return std::numeric_limits<double>::quiet_NaN();
-            governing = std::max(governing, value);
-        }
-        return governing;
+        return evaluatePrecalcGoverning(bank, scapCase, present.data(),
+                                        static_cast<int>(present.size()),
+                                        query, trialWeightKg);
     };
     const double solved = WeightLimitSolver().solve(problem);
     // A limit that comes back as not-a-number is dropped by the caller, and
@@ -503,6 +626,8 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     // Tire speed is saturated at the aircraft bank weight ceiling; speed
     // groups never reach the LIM tire limit inside [37 t, ceiling].
     double tireSpeedWeight = bankUpperWeightKg;
+    double neuralFieldWeight = std::numeric_limits<double>::quiet_NaN();
+    int fieldConstraintSlot = 0;
     if (precalcBank != nullptr) {
         constexpr double kFieldRelativeTolerance = 0.05;
         constexpr double kFieldAbsoluteToleranceKg = 500.0;
@@ -538,30 +663,37 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         const double takeoffRunAvailable = runwayLength;
         const double accelerateStopAvailable = blockValue(scapCase, "RWYD", 4, runwayLength);
         const double takeoffDistanceAvailable = blockValue(scapCase, "RWYD", 5, runwayLength);
-        const struct {
-            std::initializer_list<int> groupCodes;
-            double available;
-        } fieldConstraints[] = {
-            {{12, 11}, takeoffDistanceAvailable},
-            {{17, 18}, accelerateStopAvailable},
-            {{14, 13}, takeoffRunAvailable},
+        // calcta_ slots from FINDINGS: TODA is 3, ASDA is 13 (printed 6), TORA is 4.
+        const FieldFamily fieldFamilies[] = {
+            {{12, 11}, takeoffDistanceAvailable, 3},
+            {{17, 18}, accelerateStopAvailable, 13},
+            {{14, 13}, takeoffRunAvailable, 4},
         };
-        double neuralFieldWeight = std::numeric_limits<double>::quiet_NaN();
-        for (const auto &constraint : fieldConstraints) {
-            if (constraint.available <= 0.0)
-                continue;
-            const double solved = solvePrecalcWeightLimit(
-                *precalcBank, scapCase, constraint.groupCodes, constraint.available,
-                37000.0, bankUpperWeightKg, precalcQuery);
-            debugWeight(*constraint.groupCodes.begin() == 12   ? "field, by TODA"
-                        : *constraint.groupCodes.begin() == 17 ? "field, by ASDA"
-                                                               : "field, by TORA",
-                        solved);
-            if (!isFiniteWeight(solved))
-                continue;
-            neuralFieldWeight = !isFiniteWeight(neuralFieldWeight)
-                ? solved
-                : std::min(neuralFieldWeight, solved);
+        const FeastFieldLimit marched = marchFieldWeight(
+            *precalcBank, scapCase, fieldFamilies, 3,
+            37000.0, bankUpperWeightKg, precalcQuery);
+        neuralFieldWeight = marched.weightKg;
+        fieldConstraintSlot = marched.constraintSlot;
+        debugWeight("field, feast", neuralFieldWeight);
+        if (!isFiniteWeight(neuralFieldWeight)) {
+            for (const auto &family : fieldFamilies) {
+                if (family.available <= 0.0)
+                    continue;
+                const double solved = solvePrecalcWeightLimit(
+                    *precalcBank, scapCase,
+                    {family.groupCodes[0], family.groupCodes[1]},
+                    family.available, 37000.0, bankUpperWeightKg, precalcQuery);
+                debugWeight(family.constraintSlot == 3    ? "field, by TODA"
+                            : family.constraintSlot == 13 ? "field, by ASDA"
+                                                          : "field, by TORA",
+                            solved);
+                if (!isFiniteWeight(solved))
+                    continue;
+                if (!isFiniteWeight(neuralFieldWeight) || solved < neuralFieldWeight) {
+                    neuralFieldWeight = solved;
+                    fieldConstraintSlot = family.constraintSlot;
+                }
+            }
         }
         debugWeight("field, neural", neuralFieldWeight);
         debugWeight("field, heuristic", heuristicFieldWeight);
@@ -605,7 +737,7 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     // converged current-weight slot. cbelta_ consumes that slot directly.
     const double oneObstacleWeightCorrection =
         obstacleCount >= 0.5 && obstacleCount < 1.5 ? 27.852 : 0.0;
-    const double obstacleWeight = obstacleCount < 0.5
+    double obstacleWeight = obstacleCount < 0.5
         ? LargeWeightSentinel
         : std::max(0.0, fieldWeight - calibratedObstaclePenalty + oneObstacleWeightCorrection);
     BrakeEnergyInputs brakeInputs;
@@ -619,6 +751,30 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
         if (requestedWeight > 0.0) {
             mtow = std::min(mtow, requestedWeight);
         }
+    }
+    if (fieldConstraintSlot > 0 && isFiniteWeight(neuralFieldWeight)) {
+        // siopta_ files MTOW from the last pass-1 and copies it onto FLLW
+        // when that slot prints 6. firstPass2 is the complementary OBS/FLLW.
+        const int printed = reportedLimitationCode(fieldConstraintSlot);
+        const float pass1Kg = printed == 6
+            ? static_cast<float>(neuralFieldWeight)
+            : static_cast<float>(mtow);
+        const int pass1Slot = printed == 6 ? fieldConstraintSlot
+                                           : (obstacleCount >= 0.5 ? FirstObstacleConstraint
+                                                                   : fieldConstraintSlot);
+        const float pass2Kg = printed == 6
+            ? static_cast<float>(obstacleWeight)
+            : static_cast<float>(fieldWeight);
+        const TakeoffWeightReport filed =
+            reportTakeoffWeights(pass1Kg, pass1Slot, pass2Kg);
+        debugWeight("filed, mtow", filed.mtowKg);
+        debugWeight("filed, fllw", filed.fieldLengthLimitedKg);
+        debugWeight("filed, obs", filed.obstacleLimitedKg);
+        mtow = preferNeuralWeight(filed.mtowKg, mtow);
+        fieldWeight = preferNeuralWeight(filed.fieldLengthLimitedKg, fieldWeight);
+        if (obstacleCount >= 0.5)
+            obstacleWeight = preferNeuralWeight(filed.obstacleLimitedKg, obstacleWeight);
+        brakeInputs.currentLimitWeightKg = obstacleWeight;
     }
 
     // Stall reference speed Vs. Preferred source: the FCZMAX CLmax table from the

@@ -11,11 +11,14 @@ is the part worth reading after a change.
     scripts/accuracy.py                 # score, and diff against the baseline
     scripts/accuracy.py --save          # score, and make this the baseline
     scripts/accuracy.py --full          # every field, not just what moved
+    scripts/accuracy.py --record "why"  # append history, redraw README chart
+    scripts/accuracy.py --chart         # redraw the chart from history only
 
 Every label the original prints is compared, not a chosen few, so a change
 cannot improve a watched number by spoiling an unwatched one without saying so.
 """
 import argparse
+import datetime as dt
 import json
 import os
 import pathlib
@@ -24,11 +27,27 @@ import statistics
 import subprocess
 import sys
 import tempfile
+from xml.sax.saxutils import escape as xml_escape
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 CLI = REPO / "build" / "src" / "scap_cli" / "scap_cli"
 DATA = REPO / "Data"
 BASELINE = REPO / "oracle" / "accuracy.json"
+HISTORY = REPO / "oracle" / "accuracy_history.json"
+CHART = REPO / "oracle" / "accuracy.svg"
+README = REPO / "README.md"
+
+# TEST_4 is the fixture the fitted fallback does not already match, so those
+# three weights are the ones the chart has to keep visible even when the
+# headline median is dominated by XML CLIMIT noise.
+WATCHED = {
+    "test4_mtow": "EXE test/TEST_4|MAXIMUM TAKE-OFF WEIGHT",
+    "test4_fllw": "EXE test/TEST_4|FIELD LENGTH LIMITED WEIGHT",
+    "test4_obs": "EXE test/TEST_4|WEIGHT LIMITED OBS (V1MAX)",
+}
+
+README_START = "<!-- accuracy-chart:start -->"
+README_END = "<!-- accuracy-chart:end -->"
 
 VALUE = re.compile(r"^(?P<label>.+?)\s*->\s*(?P<value>-?[\d.]+(?:[eE][-+]?\d+)?)")
 
@@ -241,6 +260,262 @@ def show_gate():
               f"worst {worst[0]} by {worst[1] - worst[2]:.0f} kg")
 
 
+def pct(rel, digits=2):
+    value = rel * 100.0
+    if 0.0 < value < 0.01:
+        return f"{value:.4f}%"
+    return f"{value:.{digits}f}%"
+
+
+def git_head():
+    run = subprocess.run(["git", "rev-parse", "--short", "HEAD"],
+                         cwd=REPO, capture_output=True, text=True)
+    return run.stdout.strip() if run.returncode == 0 else ""
+
+
+def load_history():
+    if not HISTORY.exists():
+        return []
+    return json.loads(HISTORY.read_text()).get("points", [])
+
+
+def watched_from(misses):
+    return {name: misses[key] for name, key in WATCHED.items() if key in misses}
+
+
+def make_point(misses, note=""):
+    return {
+        "at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "commit": git_head(),
+        "note": note,
+        "headline": headline(misses),
+        "watched": watched_from(misses),
+    }
+
+
+def save_history(points):
+    HISTORY.parent.mkdir(parents=True, exist_ok=True)
+    HISTORY.write_text(json.dumps({"points": points}, indent=2) + "\n")
+
+
+def _scale(value, lo, hi, y0, y1):
+    if hi <= lo:
+        hi = lo + 1e-9
+    t = (value - lo) / (hi - lo)
+    return y0 + (1.0 - t) * (y1 - y0)
+
+
+def _polyline(xs, ys, color):
+    points = " ".join(f"{x:.1f},{y:.1f}" for x, y in zip(xs, ys))
+    return (
+        f'<polyline fill="none" stroke="{color}" stroke-width="2" '
+        f'points="{points}"/>'
+    )
+
+
+def _dots(xs, ys, color):
+    return "".join(
+        f'<circle cx="{x:.1f}" cy="{y:.1f}" r="3.5" fill="{color}"/>'
+        for x, y in zip(xs, ys)
+    )
+
+
+def render_svg(points):
+    """Two stacked charts, no extra libraries: TEST_4 weights and the headline."""
+    width, height = 720, 500
+    left, right = 58, 688
+    panels = (
+        (52, 220, "TEST_4 miss", (
+            ("test4_mtow", "#c0392b", "MTOW"),
+            ("test4_fllw", "#e67e22", "FLLW"),
+        )),
+        (268, 436, "all fixtures", (
+            ("median", "#2980b9", "median"),
+            ("exact_frac", "#27ae60", "exact / fields"),
+            ("codes_frac", "#8e44ad", "codes right"),
+        )),
+    )
+
+    def series_values(key):
+        values = []
+        for point in points:
+            if key in ("median",):
+                values.append(point.get("headline", {}).get("median", 0.0) * 100.0)
+            elif key == "exact_frac":
+                head = point.get("headline", {})
+                fields = head.get("fields") or 1
+                values.append(100.0 * head.get("exact", 0) / fields)
+            elif key == "codes_frac":
+                head = point.get("headline", {})
+                codes = head.get("codes") or 1
+                values.append(100.0 * head.get("codes_right", 0) / codes)
+            else:
+                values.append(point.get("watched", {}).get(key, 0.0) * 100.0)
+        return values
+
+    n = max(len(points), 1)
+    xs = [left if n == 1 else left + i * (right - left) / (n - 1)
+          for i in range(len(points))]
+
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'role="img" aria-label="Engine accuracy across reverse-engineering iterations">',
+        '<rect width="100%" height="100%" fill="#fafafa"/>',
+        '<text x="360" y="22" text-anchor="middle" font-family="system-ui,sans-serif" '
+        'font-size="15" fill="#222">Engine accuracy by iteration</text>',
+    ]
+
+    for y0, y1, title, series in panels:
+        parts.append(
+            f'<text x="{left}" y="{y0 - 10}" font-family="system-ui,sans-serif" '
+            f'font-size="11" fill="#555">{xml_escape(title)}</text>'
+        )
+        values_by_key = {key: series_values(key) for key, _, _ in series}
+        hi = max((v for vals in values_by_key.values() for v in vals), default=1.0)
+        hi = max(hi, 1.0)
+        lo = 0.0
+        for frac in (0.0, 0.5, 1.0):
+            y = _scale(lo + frac * (hi - lo), lo, hi, y0, y1)
+            label = f"{lo + frac * (hi - lo):.1f}%"
+            parts.append(
+                f'<line x1="{left}" y1="{y:.1f}" x2="{right}" y2="{y:.1f}" '
+                f'stroke="#e6e6e6"/>'
+            )
+            parts.append(
+                f'<text x="{left - 6}" y="{y + 3:.1f}" text-anchor="end" '
+                f'font-family="system-ui,sans-serif" font-size="10" fill="#888">'
+                f'{label}</text>'
+            )
+        parts.append(
+            f'<rect x="{left}" y="{y0}" width="{right - left}" height="{y1 - y0}" '
+            f'fill="none" stroke="#ccc"/>'
+        )
+        legend_x = left + 8
+        for key, color, label in series:
+            ys = [_scale(v, lo, hi, y0, y1) for v in values_by_key[key]]
+            if xs:
+                parts.append(_polyline(xs, ys, color))
+                parts.append(_dots(xs, ys, color))
+            parts.append(
+                f'<rect x="{legend_x}" y="{y1 + 8}" width="10" height="10" fill="{color}"/>'
+                f'<text x="{legend_x + 14}" y="{y1 + 17}" font-family="system-ui,sans-serif" '
+                f'font-size="11" fill="#333">{xml_escape(label)}</text>'
+            )
+            legend_x += 110
+
+    for i, (x, point) in enumerate(zip(xs, points)):
+        label = point.get("commit") or f"#{i + 1}"
+        anchor = "start" if i == 0 else "end" if i == len(xs) - 1 else "middle"
+        parts.append(
+            f'<text x="{x:.1f}" y="478" text-anchor="{anchor}" '
+            f'font-family="system-ui,sans-serif" font-size="10" fill="#666">'
+            f'{xml_escape(label)}</text>'
+        )
+
+    parts.append("</svg>\n")
+    CHART.write_text("".join(parts))
+    return CHART
+
+
+def readme_chart_block(points):
+    latest = points[-1] if points else {}
+    head = latest.get("headline", {})
+    watched = latest.get("watched", {})
+    median = head.get("median", 0.0) * 100.0
+    exact = head.get("exact", 0)
+    fields = head.get("fields", 0)
+    codes_right = head.get("codes_right", 0)
+    codes = head.get("codes", 0)
+    rows = [
+        "| when | commit | median | exact | codes | TEST_4 MTOW | TEST_4 FLLW | note |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |",
+    ]
+    for point in points:
+        h = point.get("headline", {})
+        w = point.get("watched", {})
+        note = (point.get("note") or "").replace("|", "/")
+        rows.append(
+            "| {when} | `{commit}` | {median} | {exact}/{fields} | "
+            "{codes_right}/{codes} | {mtow} | {fllw} | {note} |".format(
+                when=(point.get("at") or "")[:10],
+                commit=point.get("commit") or "—",
+                median=pct(h.get("median", 0.0)),
+                exact=h.get("exact", 0),
+                fields=h.get("fields", 0),
+                codes_right=h.get("codes_right", 0),
+                codes=h.get("codes", 0),
+                mtow=pct(w.get("test4_mtow", 0.0), 1),
+                fllw=pct(w.get("test4_fllw", 0.0), 1),
+                note=note,
+            )
+        )
+    table = "\n".join(rows)
+    return (
+        f"{README_START}\n"
+        f"![Engine accuracy across iterations](oracle/accuracy.svg)\n\n"
+        f"Latest: median **{median:.2f}%**, {exact} exact of {fields} fields, "
+        f"limitation codes **{codes_right}/{codes}**. TEST_4 MTOW miss "
+        f"**{watched.get('test4_mtow', 0.0) * 100.0:.1f}%**, FLLW "
+        f"**{watched.get('test4_fllw', 0.0) * 100.0:.1f}%**.\n\n"
+        f"{table}\n\n"
+        f"Redraw after an engine-facing port with "
+        f"`python3 scripts/accuracy.py --record \"why this iteration\"`.\n"
+        f"{README_END}"
+    )
+
+
+def update_readme(points):
+    block = readme_chart_block(points)
+    if README.exists():
+        text = README.read_text()
+        if README_START in text and README_END in text:
+            pre, rest = text.split(README_START, 1)
+            _, post = rest.split(README_END, 1)
+            README.write_text(pre + block + post)
+            return README
+        README.write_text(text.rstrip() + "\n\n## Engine accuracy\n\n" + block + "\n")
+        return README
+    README.write_text(
+        "# revers-airbus\n\n"
+        "C++ port of Airbus SCAP/OCTOPUS takeoff performance, reverse-engineered "
+        "from `scap_octopus_linux.so`. Match internals, not fitted `.OUT` numbers. "
+        "Verified mechanisms live in [`oracle/FINDINGS.md`](oracle/FINDINGS.md).\n\n"
+        "## Engine accuracy\n\n"
+        + block + "\n"
+    )
+    return README
+
+
+def record_point(misses, note=""):
+    point = make_point(misses, note)
+    points = load_history()
+    if points:
+        last = points[-1]
+        if last.get("commit") == point["commit"] and last.get("headline") == point["headline"]:
+            render_svg(points)
+            update_readme(points)
+            print(f"already recorded {point['commit']}; chart refreshed")
+            return points
+    points.append(point)
+    save_history(points)
+    render_svg(points)
+    update_readme(points)
+    print(f"recorded {point['commit']} -> {CHART.relative_to(REPO)}")
+    return points
+
+
+def refresh_chart():
+    points = load_history()
+    if not points:
+        print(f"no history at {HISTORY.relative_to(REPO)}; run with --record first",
+              file=sys.stderr)
+        return 1
+    render_svg(points)
+    update_readme(points)
+    print(f"chart written to {CHART.relative_to(REPO)}")
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--save", action="store_true",
@@ -251,7 +526,14 @@ def main():
                         help="smallest change in relative miss worth printing")
     parser.add_argument("--gate", action="store_true",
                         help="show what the gate discards before it reports")
+    parser.add_argument("--record", nargs="?", const="", metavar="NOTE",
+                        help="append this run to the accuracy history and redraw README.md")
+    parser.add_argument("--chart", action="store_true",
+                        help="redraw oracle/accuracy.svg and README.md from history")
     args = parser.parse_args()
+
+    if args.chart:
+        return refresh_chart()
 
     if not CLI.exists():
         print(f"build the CLI first: {CLI}", file=sys.stderr)
@@ -305,6 +587,8 @@ def main():
         BASELINE.write_text(json.dumps(
             {"misses": now, "headline": headline(now)}, indent=2, sort_keys=True) + "\n")
         print(f"\nbaseline written to {BASELINE.relative_to(REPO)}")
+    if args.record is not None:
+        record_point(now, args.record)
     return 0
 
 

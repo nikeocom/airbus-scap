@@ -1,0 +1,84 @@
+{
+  "points": [
+    {
+      "at": "2026-08-31T00:00:00Z",
+      "commit": "a712832",
+      "note": "first baseline; DLL text fixtures only (79 fields)",
+      "headline": {
+        "codes": 16,
+        "codes_right": 12,
+        "exact": 31,
+        "fields": 79,
+        "median": 3.9013453995020445e-05,
+        "within_0.1pc": 55,
+        "within_1pc": 63,
+        "worst": 0.4748401720399447
+      },
+      "watched": {
+        "test4_mtow": 0.1602449135144051,
+        "test4_fllw": 0.4748401720399447,
+        "test4_obs": 0.07451178964522369
+      }
+    },
+    {
+      "at": "2026-08-31T12:00:00Z",
+      "commit": "9f3bce9",
+      "note": "XML fixtures added; 195-field scoring",
+      "headline": {
+        "codes": 31,
+        "codes_right": 17,
+        "exact": 36,
+        "fields": 195,
+        "median": 0.03469686272257714,
+        "within_0.1pc": 61,
+        "within_1pc": 76,
+        "worst": 1.0
+      },
+      "watched": {
+        "test4_mtow": 0.1381130067004733,
+        "test4_fllw": 0.3219604273344163,
+        "test4_obs": 0.07451178964522369
+      }
+    },
+    {
+      "at": "2026-09-08T07:36:32Z",
+      "commit": "c68a509",
+      "note": "RE ports since August not wired into reported weights",
+      "headline": {
+        "codes": 31,
+        "codes_right": 17,
+        "exact": 36,
+        "fields": 195,
+        "median": 0.03469686272257714,
+        "within_0.1pc": 61,
+        "within_1pc": 76,
+        "worst": 1.0
+      },
+      "watched": {
+        "test4_mtow": 0.1381130067004733,
+        "test4_fllw": 0.3219604273344163,
+        "test4_obs": 0.07451178964522369
+      }
+    },
+    {
+      "at": "2026-09-09T07:41:19Z",
+      "commit": "0692ba4",
+      "note": "wire feasta/casnta/dwcata field march and siopta_ weight filing; gate still holds the reported lines",
+      "headline": {
+        "fields": 195,
+        "exact": 36,
+        "within_0.1pc": 61,
+        "within_1pc": 76,
+        "median": 0.03469686272257714,
+        "worst": 1.0,
+        "codes_right": 17,
+        "codes": 31
+      },
+      "watched": {
+        "test4_mtow": 0.1381130067004733,
+        "test4_fllw": 0.3219604273344163,
+        "test4_obs": 0.07451176596212719
+      }
+    }
+  ]
+}

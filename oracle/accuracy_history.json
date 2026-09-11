@@ -79,6 +79,26 @@
         "test4_fllw": 0.3219604273344163,
         "test4_obs": 0.07451176596212719
       }
+    },
+    {
+      "at": "2026-09-11T21:04:29Z",
+      "commit": "fc4d3a6",
+      "note": "all-engine TOR/TOD from precalc groups 13 and 11",
+      "headline": {
+        "fields": 195,
+        "exact": 36,
+        "within_0.1pc": 61,
+        "within_1pc": 76,
+        "median": 0.03459083452532967,
+        "worst": 1.0,
+        "codes_right": 17,
+        "codes": 31
+      },
+      "watched": {
+        "test4_mtow": 0.1381130067004733,
+        "test4_fllw": 0.3219604273344163,
+        "test4_obs": 0.07451176596212719
+      }
     }
   ]
 }

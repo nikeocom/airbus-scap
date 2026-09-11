@@ -2378,6 +2378,43 @@ that keeps turning up all over this chain is the K2 box's coefficient.
 Slots 26, 35, 39 and 48 carry the ±1e10 and ±1e7 markers in their margins on
 most calls, so those rows are switched off rather than merely slack.
 
+### Rows that name themselves
+
+Four groups fall out of the margins without any matching against the report.
+
+**Row 12 is the field-length equality.** Its margin is *exactly* zero on entry
+to calls 1, 2, 3 and 5, −0.1 on call 8, and it has the largest sensitivity to
+both K at once (4000–5500 per unit, in metres). A row held at zero rather than
+merely slack is an equality, and this is the one TEST_4's report says binds:
+`FIELD LENGTH LIMITED WEIGHT -> 49740.324`. On calls 9–12, the weight-march
+steps at 55722, 58902 and 62082 kg, it sits near −4900 — far from binding,
+which is what those weights should look like.
+
+**Rows 41 and 42 are a box of width 999.** Their rates are exactly opposite on
+all thirteen calls, and their margins sum to −999.000 every time:
+
+| call | rate 41 | rate 42 | margin 41 | margin 42 | sum |
+| ---- | ---- | ---- | ---- | ---- | ---- |
+| 1 | +64.8117 | −64.8117 | −924.143 | −74.8573 | −999 |
+| 7 | +56.5948 | −56.5948 | −928.872 | −70.1281 | −999 |
+| 13 | +56.6940 | −56.6940 | −930.468 | −68.532 | −999 |
+
+A constant total is what a two-sided box looks like; 999 is wide enough that
+it is almost certainly a "no real limit" default in the same spirit as the
+0.9e21 sentinel, only narrow enough to stay a finite number.
+
+**Rows 30, 31 and 32 are a bank limit, and they can never bind.** All three
+hold −0.523593724 on every call, which is 29.9997° — 30° through the library's
+own six-figure degrees-to-radians factor, not `π/6`, which would be
+−0.5235988. Both rates are zero, so the ratio test skips them outright.
+
+**Rows 38 and 40 are the same row twice**, identical in margin and in both
+rates on all thirteen calls. Rows 17 and 18 coincide on the last call but not
+on every one, so those two are not duplicates.
+
+Re-check: the `e2f_T4` trace above, reading `mokkta_` argument 5 on entry
+against arguments 1 and 2.
+
 On nine of the ten, the accumulator `refpta_` hands `mokkta_` is *the same
 number* as the residual — `refpta_` writes the clamped residual into the
 accumulator and then lets `mokkta_` eat into it. The first call is the

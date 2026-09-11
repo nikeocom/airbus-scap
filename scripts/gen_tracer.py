@@ -33,7 +33,10 @@ RUNTIME = r"""
 #include <stdlib.h>
 #include <string.h>
 
-#define ARGS_MAX 6
+/* Wide enough for the long argument lists in the refinement chain; refpta_
+ * alone takes 21. Slots past a routine's real count read whatever the caller
+ * left on the stack, which the fault-guarded probe below handles. */
+#define ARGS_MAX 24
 
 static void trace_segv(int signal);
 void scap_trace_trampoline(void);

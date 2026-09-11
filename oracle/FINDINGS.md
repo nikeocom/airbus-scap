@@ -1476,9 +1476,10 @@ That path is not exercised by any fixture we have: the traced modes are 1 and
 the answer on these cases without needing to bisect.
 
 The K1 path is not monotone — on TEST_4 it runs 1.0, 0.98149, 0.99039, 1.0,
-0.99533, 1.0, 0.96864, 0.97310, 0.94174, 0.96809, 0.94110, 0.95385, 0.96895 —
-so this is a search over the three variables together, not a sequence of
-independent one-dimensional solves.
+0.99533, 1.0, 0.96864, 0.97310, 0.94174, 0.96809, 0.94110, 0.95385, 0.96895.
+That looked like a search over the three variables together. It is not: see
+`refpta_`'s 21 arguments below, where each trial turns out to be a base plus
+an offset and the base keeps returning to `K1MAX`.
 
 ### Reading a traced return address back to a routine
 
@@ -2324,6 +2325,79 @@ python3 scripts/callgraph.py body mokkta_ --out oracle/symbols/mokkta.asm
 # +0x138 / +0x2c8 / +0x408 / +0x520 are the four copies of margin += step*rate
 ```
 
+## `refpta_`'s 21 arguments, and why the K1 sequence is not a walk
+
+`balota_` calls `refpta_` with 21 arguments (`addl $0x54, %esp` after the
+call), and `refpta_` is the only caller of `mokkta_`. Tracing it with the
+argument limit raised to 24 identifies most of the list against things already
+known, over the ten traced calls on TEST_4 that go on to reach `mokkta_`:
+
+| slot | what it is |
+| ---- | ---- |
+| 2 | `lik2ta_`'s second margin, the one whose move feeds `dkcota_` |
+| 5 | the 1.000047 that `lik2ta_` is also handed |
+| 9–12 | `dkcota_`'s four caps as (up K1, up K2, down K1, down K2) |
+| 13 | the march step, 3180 kg on the outer calls |
+| 14–15 | the K1 and K2 accumulators, by reference |
+| 16–17 | `dkcota_`'s two inputs |
+| 18–21 | the same four caps as (up K1, down K1, up K2, down K2) |
+
+Both orderings hold on all ten calls. The caps are passed twice in different
+groupings, once by direction and once by variable, which is the sort of thing
+that only shows up from the outside.
+
+On nine of the ten, the accumulator `refpta_` hands `mokkta_` is *the same
+number* as the residual — `refpta_` writes the clamped residual into the
+accumulator and then lets `mokkta_` eat into it. The first call is the
+exception and its accumulator is not read.
+
+### The accumulator is an offset from a held base
+
+Immediately before `balota_` calls `refpta_` it computes
+
+    tol = min(0.003 * (abrata_[1] − abrata_[0]), 800.0)   # GOT−0x30b0, GOT−0x30d4
+
+which is 159 kg on this aeroplane, so the 800 never bites here.
+
+What matters more is what happens to the accumulator afterwards. Pairing each
+`mokkta_` with the `tocata_` that follows it, the K the trial is evaluated at
+is the accumulator added to a base:
+
+| # | K1 trial | acc1 | K1 base | K2 trial | acc2 | K2 base |
+| - | ---- | ---- | ---- | ---- | ---- | ---- |
+| 1 | 0.9903944 | +0.008908097 | 0.9814863 | 1.1500850 | −0.008415966 | 1.1585010 |
+| 2 | 0.9950972 | −0.004902823 | **1.0000000** | 1.1445160 | +0.005177801 | 1.1393382 |
+| 3 | 0.9953296 | −0.004670373 | **1.0000000** | 1.1445190 | +0.005180391 | 1.1393386 |
+| 4 | 0.9686441 | −0.03135588 | **1.0000000** | 1.1488280 | +0.01881756 | 1.1300104 |
+| 5 | 0.9731028 | +0.004458643 | 0.9686442 | 1.2423090 | +0.09348114 | 1.1488279 |
+
+Three separate calls land on a K1 base of exactly 1.0 — `K1MAX` — while their
+trials differ, and call 4's K2 base of 1.1300104 is the deck's K2 to seven
+figures. The later calls base on 0.9029287, 0.8724607 and 0.8460372, which are
+the K1 values already recorded here for the 3180 kg weight march.
+
+That resolves what the non-monotone K1 run of 1.0, 0.98149, 0.99039, 1.0,
+0.99533, 1.0 … actually is. It is **not** a search wandering over K1. Each
+outer step re-bases to the K it started from and `mokkta_` offsets from there,
+so the printed sequence is a series of fresh offsets against a base that keeps
+returning to `K1MAX`, not a path. The earlier reading of it as "a search over
+the three variables together" was describing the symptom.
+
+Checked on the K2 side over all thirteen `mokkta_` calls: `K2_trial − acc2`
+reproduces the base every time, including call 3, where the base stays at
+1.1393 from call 2 rather than following call 2's trial — the base is held
+while the inner refinement retries.
+
+Re-check:
+
+```bash
+python3 scripts/gen_tracer.py --symbols dkcota_ lik2ta_ refpta_ \
+    --returns mokkta_ refpta_ --out oracle/trace_gen.c
+ARGS=21 ONLY=refpta_,mokkta_,dkcota_,lik2ta_ \
+  oracle/trace_case.sh refp_T4 'EXE test/TEST_4.IN'
+# needs ARGS_MAX >= 21 in scripts/gen_tracer.py
+```
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance
@@ -2438,9 +2512,13 @@ weight march. The sources were not published with it.
   it. What proposes the step it clamps is `mokkta_`, and that is now read
   whole and verified against traced margin vectors: a two-sided ratio test
   whose result opposes the residual handed in, then a linear
-  `margin += applied * rate` march. What remains on this path is not the
-  arithmetic but the plumbing — which vector `balota_` fills as the residual
-  before `dkcota_` caps it, and how `refpta_` picks the two rate arrays.
+  `margin += applied * rate` march. `refpta_`'s 21 arguments are identified
+  too, and the accumulator turns out to be an offset from a base that resets
+  to `K1MAX`, which is what the non-monotone K1 run really was. What is left
+  is the one input the engine cannot supply: the two rate vectors are
+  `casnta_`'s sensitivities of every constraint to K1 and K2, and nothing in
+  `scap_core` models the constraint set they index. That, not the K
+  arithmetic, is now what blocks wiring the march in.
 - Why constraint 29 is excluded from the K1 step, and what it is. It is the one
   the returned index is tested against, and element 20 of the margin array is
   separately zeroed before each step so that it cannot be selected either.

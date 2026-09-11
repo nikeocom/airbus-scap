@@ -194,6 +194,23 @@ float mokktaApplyResidual(float residualK,
                           float *marginsPerConstraint,
                           int constraintCount);
 
+// One K through balota_'s inner step, as refpta_ composes it at balota_+0x1ad9.
+// refpta_ takes 21 arguments, of which slots 9-12 are dkcota_'s caps grouped by
+// direction and 18-21 the same four grouped by variable; it seeds the
+// accumulator with the clamped residual and lets mokkta_ eat into it.
+//
+// baseK is the K the outer step started from, not the last trial. It resets to
+// K1MAX between passes, which is the whole reason the printed K1 run comes out
+// non-monotone. Reproduces nine of the ten traced trials on TEST_4 for both K1
+// and K2; the tenth is the first call, whose accumulator the original does not
+// seed from the residual.
+float refptaKTrial(float baseK,
+                   float residualK,
+                   KStepBounds bounds,
+                   const float *ratePerK,
+                   float *marginsPerConstraint,
+                   int constraintCount);
+
 // Prefer a neural candidate when it is finite and close enough to the
 // heuristic fallback; otherwise keep the heuristic. The candidate must satisfy
 // both the relative bound (vs max(|heuristic|, 1 kg)) and the absolute bound.

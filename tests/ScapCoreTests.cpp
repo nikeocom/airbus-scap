@@ -1448,6 +1448,44 @@ TEST_CASE(replaysMokktaRatioTestAndMarginMarch)
     QCOMPARE(still[18], Mokkta2Margin[18]);
 }
 
+TEST_CASE(refptaSeedsTheAccumulatorWithTheCappedResidual)
+{
+    const auto close = [](float actual, float expected) {
+        return std::fabs(actual - expected) <= 1.0e-9f + 2.0e-5f * std::fabs(expected);
+    };
+    const int width = static_cast<int>(sizeof Mokkta2Rate / sizeof *Mokkta2Rate);
+
+    // Bounds off a traced dkcota_ input, the one refpta_ was handed on the
+    // second and third calls of TEST_4.
+    const scap::KStepBounds bounds = scap::dkcotaStepBounds(0.009605646f);
+    QVERIFY(close(bounds.upward, 0.0025014116f));
+    QVERIFY(close(bounds.downward, 0.0049028229f));
+
+    // A residual that fits under the cap passes through untouched, so the
+    // trial is the base plus what survives mokkta_.
+    std::vector<float> margins(Mokkta2Margin, Mokkta2Margin + width);
+    const float small = scap::refptaKTrial(1.0f, 7.570728e-05f, bounds, Mokkta2Rate,
+                                           margins.data(), 26);
+    QVERIFY(close(small, 1.00006104f));
+    QVERIFY(std::fabs(margins[18]) < 1.0e-7f);
+
+    // The same vectors with a residual seven times the cap. The constraint
+    // binds either way, so mokkta_ removes the same amount; what differs is
+    // how much of the residual reached it, and the trial moves with it. That
+    // only holds because the cap is applied before the ratio test, not after.
+    std::vector<float> capped(Mokkta2Margin, Mokkta2Margin + width);
+    const float large = scap::refptaKTrial(1.0f, 0.0175844f, bounds, Mokkta2Rate,
+                                           capped.data(), 26);
+    QVERIFY(close(large, 1.00248682f));
+    QVERIFY(close(margins[20], capped[20]));
+
+    // Nothing to remove leaves the base exactly where it was.
+    std::vector<float> idle(Mokkta2Margin, Mokkta2Margin + width);
+    QCOMPARE(scap::refptaKTrial(0.9412913f, 0.0f, bounds, Mokkta2Rate, idle.data(), 26),
+             0.9412913f);
+    QCOMPARE(idle[18], Mokkta2Margin[18]);
+}
+
 TEST_CASE(replaysIncotaPrecheckPadOntoObstacleBound)
 {
     // dest1s.trace / dest4s.trace: calcta_+0x2a0 is 0.05 on every incota_

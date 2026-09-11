@@ -277,4 +277,19 @@ float mokktaApplyResidual(float residualK,
     return applied;
 }
 
+float refptaKTrial(float baseK,
+                   float residualK,
+                   KStepBounds bounds,
+                   const float *ratePerK,
+                   float *marginsPerConstraint,
+                   int constraintCount)
+{
+    // The cap comes first: dkcota_ runs at balota_+0x2b76, before the call that
+    // reaches mokkta_, so the ratio test never sees the raw residual.
+    const float seeded = dkcotaClampStep(residualK, bounds);
+    const float applied = mokktaApplyResidual(seeded, ratePerK, marginsPerConstraint,
+                                              constraintCount);
+    return baseK + seeded + applied;
+}
+
 } // namespace scap

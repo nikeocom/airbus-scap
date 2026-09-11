@@ -2388,13 +2388,42 @@ reproduces the base every time, including call 3, where the base stays at
 1.1393 from call 2 rather than following call 2's trial — the base is held
 while the inner refinement retries.
 
+### Two call sites, and only one of them is the K march
+
+`refpta_` is reached from two places. On TEST_4, twelve calls return to
+`balota_+0x1ad9` and three to `+0x2d1e`, and the two pass *different* argument
+lists. At the second site slots 9–12 are a flat 0.1 rather than `dkcota_`'s
+caps, slot 8 is a weight (26500, 16775, 9306) instead of a tolerance, and
+slots 18–21 are small integers. So the table above describes the `balota_`
+site only — the other one is a different mechanism wearing the same signature.
+
+This is easy to get wrong from a trace, because a parser that skips a call it
+cannot fully decode silently carries the previous call's arguments forward.
+
+### The composition, checked end to end
+
+Composing the two ported pieces — cap the residual with `dkcota_`'s bounds,
+hand it to `mokkta_`, add what survives to the base — against the K that
+`tocata_` is actually evaluated at:
+
+|  | K1 | K2 |
+| ---- | ---- | ---- |
+| calls from the `balota_` site | 9 / 10 | 9 / 10 |
+| calls from the other site | 1 / 3 | 2 / 3 |
+
+At the `balota_` site the only miss is the very first call, the same one whose
+accumulator is not seeded from the residual. Everything else reproduces to
+seven figures from the traced rates and margins alone, which is as far as this
+chain can be checked without modelling the constraint set.
+
 Re-check:
 
 ```bash
-python3 scripts/gen_tracer.py --symbols dkcota_ lik2ta_ refpta_ \
-    --returns mokkta_ refpta_ --out oracle/trace_gen.c
-ARGS=21 ONLY=refpta_,mokkta_,dkcota_,lik2ta_ \
-  oracle/trace_case.sh refp_T4 'EXE test/TEST_4.IN'
+python3 scripts/gen_tracer.py --symbols refpta_ tocata_ --returns mokkta_ \
+    --out oracle/trace_gen.c
+ARGS=21 ONLY=refpta_,mokkta_,tocata_ \
+  ARRAYS='mokkta_:0:72,mokkta_:1:72,mokkta_:4:72,mokkta_:5:1,mokkta_:6:1' \
+  oracle/trace_case.sh e2f_T4 'EXE test/TEST_4.IN'
 # needs ARGS_MAX >= 21 in scripts/gen_tracer.py
 ```
 

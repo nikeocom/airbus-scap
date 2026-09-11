@@ -2345,10 +2345,16 @@ python3 scripts/callgraph.py body mokkta_ --out oracle/symbols/mokkta.asm
 
 ## `refpta_`'s 21 arguments, and why the K1 sequence is not a walk
 
-`balota_` calls `refpta_` with 21 arguments (`addl $0x54, %esp` after the
-call), and `refpta_` is the only caller of `mokkta_`. Tracing it with the
-argument limit raised to 24 identifies most of the list against things already
-known, over the ten traced calls on TEST_4 that go on to reach `mokkta_`:
+`refpta_` takes **15 arguments** and is the only caller of `mokkta_`. The
+count is worth stating carefully, because an earlier revision here said 21 and
+was wrong. `balota_` pushes exactly fifteen times before the call, and the
+Windows static library agrees independently: its export is decorated
+`REFPTA@60`, and 60 bytes is 15 arguments.
+
+The `addl $0x54, %esp` after the call is what misled me. Eighty-four bytes is
+not the argument list — it is the fifteen arguments *plus* the six that
+`dkcota_` was called with two instructions earlier and that were never popped.
+The compiler cleans up both blocks in one go.
 
 | slot | what it is |
 | ---- | ---- |
@@ -2358,21 +2364,27 @@ known, over the ten traced calls on TEST_4 that go on to reach `mokkta_`:
 | 9–12 | `dkcota_`'s four caps as (up K1, up K2, down K1, down K2) |
 | 13 | the march step, 3180 kg on the outer calls |
 | 14–15 | the K1 and K2 accumulators, by reference |
-| 16–17 | `dkcota_`'s two inputs |
-| 18–21 | the same four caps as (up K1, down K1, up K2, down K2) |
-
-Both orderings hold on all ten calls. The caps are passed twice in different
-groupings, once by direction and once by variable, which is the sort of thing
-that only shows up from the outside.
 
 Slots 4, 5, 14 and 15 are not guesswork from the trace — they come off the
 `mokkta_` call at `refpta_+0x9e7`. The prologue pushes three registers and
 subtracts 0x84, so argument *k* sits at `esp+0x90+4k`, and the seven pushes
 before the call resolve to arguments 4, 5, 14 and 15 plus two locals at
 `esp+0x10` and `esp+0x14` that hold the residuals `refpta_` works out itself.
-Reading slot 5 as "the 1.000047 constant" was a mistake: the tracer prints
-what a pointer points at, and 1.000047 is merely the first element of the K2
-rate vector.
+That derivation does not depend on the total count, so it survives the
+correction.
+
+Reading slot 5 as "the 1.000047 constant" was also a mistake: the tracer
+prints what a pointer points at, and 1.000047 is merely the first element of
+the K2 rate vector.
+
+**Withdrawn:** the claim that the caps are passed twice, once grouped by
+direction and once by variable. What the tracer showed as "slots 16–21" lies
+past the end of the argument list, and it reads back exactly
+`dkcota_(-0.01851373, 0.01777694, 0.009356864, 0.004728432, 0.004544235,
+0.008988471)` — that routine's own six arguments, still on the stack. The
+"second grouping" was `dkcota_`'s signature, not anything `refpta_` receives.
+Asking a tracer for more arguments than a routine has will always produce
+something, and here it produced a pattern convincing enough to write down.
 
 ### What the rate vectors say about the constraint set
 
@@ -2480,9 +2492,8 @@ while the inner refinement retries.
 `refpta_` is reached from two places. On TEST_4, twelve calls return to
 `balota_+0x1ad9` and three to `+0x2d1e`, and the two pass *different* argument
 lists. At the second site slots 9–12 are a flat 0.1 rather than `dkcota_`'s
-caps, slot 8 is a weight (26500, 16775, 9306) instead of a tolerance, and
-slots 18–21 are small integers. So the table above describes the `balota_`
-site only — the other one is a different mechanism wearing the same signature.
+caps and slot 8 is a weight (26500, 16775, 9306) instead of a tolerance. So
+the table above describes the `balota_` site only — the other one is a different mechanism wearing the same signature.
 
 This is easy to get wrong from a trace, because a parser that skips a call it
 cannot fully decode silently carries the previous call's arguments forward.
@@ -2508,10 +2519,10 @@ Re-check:
 ```bash
 python3 scripts/gen_tracer.py --symbols refpta_ tocata_ --returns mokkta_ \
     --out oracle/trace_gen.c
-ARGS=21 ONLY=refpta_,mokkta_,tocata_ \
+ARGS=15 ONLY=refpta_,mokkta_,tocata_ \
   ARRAYS='mokkta_:0:72,mokkta_:1:72,mokkta_:4:72,mokkta_:5:1,mokkta_:6:1' \
   oracle/trace_case.sh e2f_T4 'EXE test/TEST_4.IN'
-# needs ARGS_MAX >= 21 in scripts/gen_tracer.py
+# needs ARGS_MAX >= 15 in scripts/gen_tracer.py
 ```
 
 ## What a TAP student's OCTOPUS wrapper names, and what it does not

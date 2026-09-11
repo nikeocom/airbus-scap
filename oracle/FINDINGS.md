@@ -2610,6 +2610,33 @@ ARGS=15 ONLY=refpta_,mokkta_,tocata_ \
 # needs ARGS_MAX >= 15 in scripts/gen_tracer.py
 ```
 
+## Where the accuracy gap actually is
+
+Grouping the recorded misses by what they measure (`scripts/error_breakdown.py`)
+says something the median on its own hides:
+
+| family | fields | median error |
+| ---- | ---- | ---- |
+| take-off distances | 24 | 96.92% |
+| segment / obstacle geometry | 23 | 17.53% |
+| everything else | 179 | 0.82% |
+
+The 179 fields in the last row are close already. The headline of 3.46% is held
+up almost entirely by 47 fields that the engine does not compute. They are not
+inaccurate, they are absent: on TEST_1 we file 75990 for `CLIMIT(10)`, "TOR
+associated with V1 min", where the original files 2643 — a weight written into
+a distance slot. `CLIMIT(12)`, the accelerate-stop distance, comes back as
+3000, which is the *declared* ASDA echoed rather than a distance solved for.
+Meanwhile `CLIMIT(1)`, the maximum take-off weight, is exact.
+
+Projected: with the distances exact the median goes to 0.66%, and with the
+segment geometry as well to 0.0073%.
+
+That reframes a month of work on the K refinement. `dkcota_`, `mokkta_` and
+`refpta_` are a precision mechanism for V1/VR and V2/Vs — and the fields those
+ratios feed are among the ones never computed. The right order was distances
+first, refinement second.
+
 ## What a TAP student's OCTOPUS wrapper names, and what it does not
 
 João Lemos Viana's 2011 IST dissertation *Takeoff and Landing Performance

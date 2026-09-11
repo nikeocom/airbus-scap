@@ -455,6 +455,63 @@ TEST_CASE(decodesPrecalcNeuralBank)
     QVERIFY(std::fabs(oracleNormalized - 0.659204125) < 2e-6);
 }
 
+TEST_CASE(allEngineDistanceGroupsIgnoreTheV1VrRatio)
+{
+    const std::string path = fixturePath("Data/xe214g02.pre");
+    if (!std::filesystem::exists(path))
+        QSKIP("xe214g02.pre precalc bank not present");
+
+    scap::PrecalcNetworkLoader loader;
+    const auto loaded = loader.loadFile(path);
+    QVERIFY(loaded.ok);
+    const scap::PrecalcBank &bank = loaded.bank;
+
+    // perfne_ writes its third argument into input variable 8, so a group that
+    // does not list code 8 cannot depend on V1. The engine-out distances do
+    // list it and the all-engine pair does not, which is what lets slots 25 and
+    // 26 be reported before the V1 window is solved.
+    for (const int groupCode : {11, 12, 13, 14, 17})
+        QVERIFY2(bank.groupByCode(groupCode) != nullptr,
+                 "expected the distance group to be present");
+    const auto listsRatio = [&](int groupCode) -> bool {
+        const std::vector<int> &codes = bank.groupByCode(groupCode)->inputCodes;
+        return std::find(codes.begin(), codes.end(), 8) != codes.end();
+    };
+    QVERIFY(!listsRatio(11)); // all-engine take-off distance
+    QVERIFY(!listsRatio(13)); // all-engine take-off run
+    QVERIFY(listsRatio(12));  // engine-out take-off distance
+    QVERIFY(listsRatio(14));  // engine-out take-off run
+    QVERIFY(listsRatio(17));  // accelerate-stop distance
+
+    // TEST_1 at its reported take-off weight, the query the engine builds for
+    // that case. Only variable 8 moves between the two evaluations.
+    std::unordered_map<int, double> in{
+        {2, 2.0},     {3, 15.4635}, {4, 71.3084}, {5, 1.0289},
+        {6, 0.0040},  {7, 74000.0}, {9, 1.16878}, {14, 1.0},
+        {16, 1.0},    {29, 0.0414}, {11, 0.0},    {12, 0.0},
+        {30, 1.0},    {31, 1.0},    {32, 0.0}};
+
+    const auto evaluateAt = [&](int groupCode, double ratio) -> double {
+        in[8] = ratio;
+        bool ok = false;
+        const double value = bank.evaluateGroup(groupCode, in, &ok,
+                                                scap::NeuralActivation::SoftSign);
+        return ok ? value : std::numeric_limits<double>::quiet_NaN();
+    };
+
+    // The V1/VR window TEST_1 reports runs from 0.89567 to 1.0.
+    for (const int groupCode : {11, 13}) {
+        const double low = evaluateAt(groupCode, 0.89567);
+        const double high = evaluateAt(groupCode, 1.0);
+        QVERIFY(std::isfinite(low));
+        QCOMPARE(low, high);
+    }
+    // The engine-out run moves by well over a hundred metres across the same
+    // window, so the invariance above is a property of those groups and not of
+    // the query.
+    QVERIFY(std::fabs(evaluateAt(14, 0.89567) - evaluateAt(14, 1.0)) > 100.0);
+}
+
 TEST_CASE(queriesPrecalcGroupByCode)
 {
     const std::string path = fixturePath("Data/xe214g02.pre");

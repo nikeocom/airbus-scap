@@ -92,6 +92,10 @@ double firstObstacleDistanceM(const ScapCase &scapCase)
 // take only codes the case and the arguments account for.
 struct PrecalcQuery {
     double v2VsRatio = 0.0;             // <= 0 falls back to POPT(8)
+    // perfne_ hands its third argument to input variable 8 and its fourth to
+    // variable 9, so 8 is the V1/VR ratio and the distance groups answer for
+    // whichever V1 it names. <= 0 falls back to POPT(4).
+    double v1VrRatio = 0.0;
     const PrecalcBank *bank = nullptr;  // enables the group-22 gradient input
     // The runway condition the bank blocks are keyed by; see
     // runwayConditionCode. Zero leaves the group's first block, which is the
@@ -151,7 +155,8 @@ std::unordered_map<int, double> buildPrecalcInputs(const ScapCase &scapCase,
     in[5] = -blockValue(scapCase, "XMET", 2, 0.0) * kKnotsToMetresPerSecond;
     in[6] = blockValue(scapCase, "RWYD", 6, 0.0) / 100.0;
     in[7] = weightKg;
-    in[8] = blockValue(scapCase, "POPT", 4, 1.0);
+    in[8] = query.v1VrRatio > 0.0 ? query.v1VrRatio
+                                  : blockValue(scapCase, "POPT", 4, 1.0);
     in[9] = query.v2VsRatio > 0.0 ? query.v2VsRatio
                                   : blockValue(scapCase, "POPT", 8, 1.13);
     // Oracle seipne_ traces map CONF(4/5) to these discrete nodes.
@@ -997,6 +1002,28 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
     result.mainResults.push_back({"WEIGHT LIMITED BY SSG", ssgWeight, {}});
     result.mainResults.push_back({"FINAL TAKE-OFF LIMITED WEIGHT", tireSpeedWeight, {}});
 
+    // The all-engine take-off run and take-off distance, which CLIMIT publishes
+    // in slots 25 and 26. perfne_ hands its third argument to input variable 8,
+    // the V1/VR ratio, and groups 13 and 11 do not list that variable: they
+    // answer the same number at every ratio. That is what makes the all-engine
+    // pair reportable before the V1 window is solved, unlike the engine-out
+    // distances in slots 10 to 24. The group codes are the ones the field march
+    // already walks, 13 for the run and 11 for the distance.
+    double allEngineTakeoffRun = NotApplicableSentinel;
+    double allEngineTakeoffDistance = NotApplicableSentinel;
+    if (precalcBank != nullptr && isFiniteWeight(mtow)) {
+        const auto distanceInputs = buildPrecalcInputs(scapCase, mtow, precalcQuery);
+        const auto evaluateDistance = [&](int groupCode) {
+            bool ok = false;
+            const double value = precalcBank->evaluateGroup(
+                groupCode, distanceInputs, &ok, NeuralActivation::SoftSign,
+                precalcBlock(*precalcBank, groupCode, precalcQuery.conditionCode));
+            return ok ? value : NotApplicableSentinel;
+        };
+        allEngineTakeoffRun = evaluateDistance(13);
+        allEngineTakeoffDistance = evaluateDistance(11);
+    }
+
     result.sections["CLIMIT"] = {
         "CLIMIT",
         padded({mtow, 1810.0, NotApplicableSentinel, v2VsRatio, v2, vr, v1Min, 19.0,
@@ -1005,7 +1032,8 @@ ScapResult estimatedTakeoffResult(const ScapCase &scapCase,
                 blockValue(scapCase, "OBSD", 1, 0.0) > 1.0 ? 6.0 : 12.0,
                 obstacleWeight, obstacleWeight, runwayLength - 0.1, NotApplicableSentinel,
                 NotApplicableSentinel, NotApplicableSentinel, NotApplicableSentinel, NotApplicableSentinel,
-                NotApplicableSentinel, fieldWeight, fsgWeight, maximumV1Vr, vmuSpeed, liftLimit, weightReference},
+                NotApplicableSentinel, allEngineTakeoffRun, allEngineTakeoffDistance,
+                maximumV1Vr, vmuSpeed, liftLimit, weightReference},
                200),
         {}, {}};
     result.sections["RWYSEG"] = {
@@ -1385,6 +1413,13 @@ ScapEngine::RunResult ScapEngine::run(const ScapInput &input, const RunOptions &
                         const double r = str::toDouble(ratioEnv, &okr);
                         if (okr && r > 0.0)
                             dumpQuery.v2VsRatio = r;
+                    }
+                    const char *v1vrEnv = std::getenv("SCAP_DUMP_V1VR");
+                    if (v1vrEnv != nullptr && *v1vrEnv != '\0') {
+                        bool okr = false;
+                        const double r = str::toDouble(v1vrEnv, &okr);
+                        if (okr && r > 0.0)
+                            dumpQuery.v1VrRatio = r;
                     }
                     const std::unordered_map<int, double> qin =
                         buildPrecalcInputs(input.cases.front(), dumpWeight, dumpQuery);

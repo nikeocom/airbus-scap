@@ -2610,6 +2610,57 @@ ARGS=15 ONLY=refpta_,mokkta_,tocata_ \
 # needs ARGS_MAX >= 15 in scripts/gen_tracer.py
 ```
 
+## K1 is V1/VR, K2 is V2/Vs, and the march is visible in one trace
+
+Tracing `perfne_` over a whole `DLL test/TEST_1` run and reading its third and
+fourth arguments settles what the refinement chain has been refining. The third
+argument opens at 0.84 and closes at 1.0, which are `POPT(3)` and `POPT(4)`, the
+V1/VR floor and ceiling. The fourth opens at 1.13001, which is `POPT(8)`, the
+requested V2/Vs. So **K1 is the V1/VR ratio and K2 is the V2/Vs ratio**, and the
+weight is the third variable.
+
+The finite differences `casnta_` was decoded to compute appear in the trace
+exactly as read out of the decompiled source, in order and at their nominal
+steps. Around the base point at 78755.4 kg:
+
+| call block | weight | K1 | K2 | step taken |
+| --- | --- | --- | --- | --- |
+| base | 78755.4 | 1.0 | 1.175526 | — |
+| next | 78955.4 | 1.0 | 1.175526 | weight +200, `casnta_$DUW` |
+| next | 78755.4 | 1.0 | 1.176526 | K2 +0.001, `casnta_$DUK2` |
+| next | 78755.4 | 0.999 | 1.175526 | K1 −0.001, `casnta_$DUK1` |
+
+The same quadruple repeats at every base point the run visits — 78450.0,
+78774.5, 81935.4, 85115.4, 84821.2, 84828.9 — with the weight always stepped
+forward and K1 always stepped backward. Each perturbation re-evaluates a block
+of 16 to 26 quantities, which is the constraint set being rebuilt.
+
+That is the machinery already ported as `dkcotaStepBounds`,
+`mokktaApplyResidual` and `refptaKTrial`. It had no caller because the variables
+it steps had not been identified; they are the take-off weight, V1/VR and V2/Vs.
+
+### The run is several marches, not one
+
+Collapsing the 1569 calls into runs of constant (weight, K1, K2) shows the
+phases:
+
+1. A weight-only search with K1 still zero, trisecting 37000..90000 the way
+   `cwenmo_` does, ending at 83267.
+2. A K2 march at K1 = 1.0, walking 1.13001, 1.136389, 1.161389, 1.175458 and
+   settling at 1.175526, each step preceded by the weight/K2/K1 difference
+   quadruple.
+3. A coupled K1/K2 root-find at fixed weight 78755.4, where K1 runs
+   0.84, 0.904638, 0.895413, 0.89444, 0.894334, 0.894323, 0.894321 while K2 runs
+   the other way, 1.351715 down to 1.291898. The K1 iterates contract by roughly
+   a decade per step, which is a secant or Newton march rather than a bisection.
+4. A second K1 march at 84828.9 kg, 1.0 to 0.984102.
+5. Further weight searches at the settled ratios.
+
+Phase 3 is the one that produces a V1/VR well below the ceiling. On this fixture
+the report still prints 1.0 for both ends of the window, so the 0.894321 root is
+consumed by something other than the printed minimum; on `EXE test/TEST_1`, whose
+window is open, the printed minimum is 0.89567, which is the same neighbourhood.
+
 ## Input variable 8 is the V1/VR ratio
 
 The decompiled `perfne_` settles what its arguments feed. Its loop over the

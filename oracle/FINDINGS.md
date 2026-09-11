@@ -2335,7 +2335,8 @@ known, over the ten traced calls on TEST_4 that go on to reach `mokkta_`:
 | slot | what it is |
 | ---- | ---- |
 | 2 | `lik2ta_`'s second margin, the one whose move feeds `dkcota_` |
-| 5 | the 1.000047 that `lik2ta_` is also handed |
+| 4 | the rate vector for K1 |
+| 5 | the rate vector for K2 |
 | 9–12 | `dkcota_`'s four caps as (up K1, up K2, down K1, down K2) |
 | 13 | the march step, 3180 kg on the outer calls |
 | 14–15 | the K1 and K2 accumulators, by reference |
@@ -2345,6 +2346,37 @@ known, over the ten traced calls on TEST_4 that go on to reach `mokkta_`:
 Both orderings hold on all ten calls. The caps are passed twice in different
 groupings, once by direction and once by variable, which is the sort of thing
 that only shows up from the outside.
+
+Slots 4, 5, 14 and 15 are not guesswork from the trace — they come off the
+`mokkta_` call at `refpta_+0x9e7`. The prologue pushes three registers and
+subtracts 0x84, so argument *k* sits at `esp+0x90+4k`, and the seven pushes
+before the call resolve to arguments 4, 5, 14 and 15 plus two locals at
+`esp+0x10` and `esp+0x14` that hold the residuals `refpta_` works out itself.
+Reading slot 5 as "the 1.000047 constant" was a mistake: the tracer prints
+what a pointer points at, and 1.000047 is merely the first element of the K2
+rate vector.
+
+### What the rate vectors say about the constraint set
+
+The two rate vectors are the derivative of every constraint with respect to K1
+and to K2, so their shape names rows without needing `casnta_` decoded. Over
+the thirteen traced calls on TEST_4, of 72 dumped slots 36 are ever non-zero,
+and they fall into clear groups:
+
+| slots | rate wrt K1 | rate wrt K2 | reading |
+| ---- | ---- | ---- | ---- |
+| 0, 1 | 0 | +1.000047, −1.000047 | a two-sided box on K2 |
+| 19, 20 | −1, +1 | 0 | a two-sided box on K1 |
+| 2–8, 27, 29, 34, 38, 40–42 | 0 | varies | respond to K2 alone |
+| 12, 13 | thousands | thousands | distances, metres per unit K |
+| 17, 18 | −4560 … −2357 | +1462 … +3651 | opposite signs, a go/stop trade |
+
+All four box coefficients are constant across every call, which is what a
+bound on the variable itself looks like and nothing else does. The 1.000047
+that keeps turning up all over this chain is the K2 box's coefficient.
+
+Slots 26, 35, 39 and 48 carry the ±1e10 and ±1e7 markers in their margins on
+most calls, so those rows are switched off rather than merely slack.
 
 On nine of the ten, the accumulator `refpta_` hands `mokkta_` is *the same
 number* as the residual — `refpta_` writes the clamped residual into the

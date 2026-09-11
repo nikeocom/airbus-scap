@@ -2610,6 +2610,92 @@ ARGS=15 ONLY=refpta_,mokkta_,tocata_ \
 # needs ARGS_MAX >= 15 in scripts/gen_tracer.py
 ```
 
+## Input variable 8 is the V1/VR ratio
+
+The decompiled `perfne_` settles what its arguments feed. Its loop over the
+selected network's input codes writes an argument into the normalised input
+slot whenever the code matches, and the codes it tests are literal:
+
+| code tested | argument written |
+| --- | --- |
+| 7 | `param_2` |
+| 8 | `param_3` |
+| 9 | `param_4` |
+| 11 | `param_5` |
+| 12 | `param_5` |
+
+Against the signature already traced, `perfne_(code, weight, V1/VR, V2/Vs, ...)`,
+that makes variable 7 the weight, **variable 8 the V1/VR ratio**, variable 9 the
+V2/Vs ratio and variables 11 and 12 the obstacle station. The engine had been
+filling variable 8 from `POPT(4)`, which is the V1/VR *ceiling*, so every
+distance it ever asked the bank for was the one at maximum V1.
+
+### CLIMIT publishes the same three distances at three V1s
+
+The block is laid out as three cases and an all-engine pair:
+
+| slots | case |
+| --- | --- |
+| 7, 8, 9, 10, 11, 12 | V1 min: speed, two codes, TOR, TOD, ASD |
+| 13, 14, 15, 16, 17, 18 | V1 max: the same six |
+| 19, 20, 21, 22, 23, 24 | V1 bal: the same six |
+| 25, 26 | all-engine TOR, all-engine TOD |
+| 35, 36, 37 | the three V1/VR ratios themselves |
+
+Evaluating the bank at TEST_1's reported weight of 74000 and at the three
+ratios the golden report prints (0.89567, 1.0, 0.964155) reproduces the
+published distances:
+
+| quantity | group | reference | bank | error |
+| --- | --- | --- | --- | --- |
+| TOR at V1 min | 14 | 2643.29 | 2631.60 | −0.44% |
+| TOD at V1 min | 12 | 2933.76 | 3045.29 | +3.80% |
+| ASD at V1 min | 17 | 2178.41 | 2179.36 | +0.04% |
+| TOR at V1 max | 14 | 2005.49 | 1987.27 | −0.91% |
+| TOD at V1 max | 12 | 2287.46 | 2373.66 | +3.77% |
+| ASD at V1 max | 17 | 2709.16 | 2711.67 | +0.09% |
+| TOR at V1 bal | 14 | 2233.80 | 2220.49 | −0.60% |
+| TOD at V1 bal | 12 | 2518.81 | 2622.10 | +4.10% |
+| ASD at V1 bal | 17 | 2519.25 | 2522.73 | +0.14% |
+| all-engine TOR | 13 | 1995.37 | 2003.77 | +0.42% |
+| all-engine TOD | 11 | 2132.27 | 2134.19 | +0.09% |
+
+Eight of the eleven land inside 1%, which identifies the groups outright. The
+balanced case names itself in the reference: TOD 2518.81 against ASD 2519.25 is
+the definition of a balanced V1, so the V1 bal ratio is the root of
+TOD(r) = ASD(r).
+
+### Groups 11 and 13 do not take the ratio
+
+They return the identical number at all three ratios — 2134.189 and 2003.766 to
+every printed digit — because variable 8 is not among their input codes. The
+all-engine pair is therefore reportable without first solving the V1 window,
+which the engine-out distances in slots 10 to 24 all need.
+
+### aadine_ is an affine correction, and normally the identity
+
+`aadine_(code, value)` maps the quantity code to an AAL slot (11→3, 12→1, 13→4,
+14→2, 17→6, 18→5, 21→7, 22→8, 23→9, 52→14, 54→15, 57/58→16) and applies
+`value = gain * value + offset`, reading the pair from `gpkaal_`/`gpvaal_`.
+Both accessors return a constant and only touch their tables when
+`alter_$PCACTI` or `alter_$FPACTI` is set, so on a run with no alteration active
+the correction is the identity. It is not what the open TOD discrepancy is.
+
+### Still open
+
+- Group 12 is consistently 3.8% to 4.1% high against the published TOD on
+  TEST_1, where the neighbouring groups are inside 1%. A fixed proportional
+  offset in that one group is not explained by the AAL correction.
+- TEST_2 and TEST_3 publish TOR and TOD as the *same* number (2482.36 and
+  1693.36), and both sit well above what groups 14 and 12 return at their
+  weights — 20% and 12% above. Whatever collapses the pair there is not the
+  clearway, since those two fixtures are the ones that have one and TEST_1,
+  which does not, is the one whose TOR and TOD differ.
+- The V1 window itself. `V1/VR max` is 1.0 on TEST_1, matching `POPT(4)`, but
+  `V1/VR min` is 0.89567 where the `.LIM` floor `V1VRMN` is 0.840, so something
+  else sets it. On TEST_2 and TEST_3 the window collapses to a point and the
+  balanced case is filed as not applicable.
+
 ## Where the accuracy gap actually is
 
 Grouping the recorded misses by what they measure (`scripts/error_breakdown.py`)

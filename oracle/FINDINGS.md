@@ -2408,6 +2408,55 @@ that keeps turning up all over this chain is the K2 box's coefficient.
 Slots 26, 35, 39 and 48 carry the ±1e10 and ±1e7 markers in their margins on
 most calls, so those rows are switched off rather than merely slack.
 
+### `casnta_` builds the rate vectors by finite differences
+
+Decompiled, `casnta_` keeps three named statics that settle where the
+sensitivities come from:
+
+| symbol | address | value |
+| ---- | ---- | ---- |
+| `casnta_$DUK1` | 0x006a6cc8 | 0.001 |
+| `casnta_$DUK2` | 0x006a6cc4 | 0.001 |
+| `casnta_$DUW` | 0x006a6ccc | 200.0 |
+
+They are perturbation steps. The rate vectors are not analytic derivatives —
+every constraint is recomputed at K+0.001 (or W+200 kg) and differenced. The
+weight difference is taken forward normally, backward when the weight is at or
+above `statta_+0x4`, and the step is clipped so it never crosses that ceiling.
+
+The routine's first three arguments are logicals, each selecting one output
+array to clear before it is refilled, over `statta_+0x1c` entries. That is the
+constraint count, and it is now confirmed rather than inferred: Ghidra's
+`DAT_03e12a3c` is `statta_+0x1c` once the 0x10000 image base is taken off.
+
+### What 1.000047 actually is
+
+That constant turns up everywhere in this chain — `lik2ta_`'s arguments,
+`refpta_`'s, the coefficients on the K2 box rows — and it is not a physical
+constant at all. It is float32 quantisation in the finite difference.
+
+`casnta_$DUK2` stores as 0.0010000000474974513. For a plain box constraint
+the true derivative is exactly ∓1, so the computed rate is the *realised*
+step over the *nominal* one. Every K2 in the traces lies in [1.0, 2.0), where
+the float32 spacing is constant, so:
+
+| K2 | realised step | ratio |
+| ---- | ---- | ---- |
+| 1.1300104 | 0.001000046730041504 | 1.000047 |
+| 1.1585010 | 0.001000046730041504 | 1.000047 |
+| 1.2070988 | 0.001000046730041504 | 1.000047 |
+| 1.2536280 | 0.001000046730041504 | 1.000047 |
+
+All seven traced K2 bases give 1.000047 exactly, which is what rows 0 and 1
+carry on every call.
+
+Two things follow. The K1 box rows carry exactly −1 and +1, but the same
+arithmetic at K1 ≈ 0.94 would give 0.999987, so those two rows are *not* built
+by this difference — something fills them analytically. And a port that
+computes clean derivatives will disagree with the original by 4.7e-5 relative
+on these rows, which feeds straight into the ratio test; matching the original
+means reproducing the difference, not improving on it.
+
 ### Rows that name themselves
 
 Four groups fall out of the margins without any matching against the report.

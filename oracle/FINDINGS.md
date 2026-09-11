@@ -2450,12 +2450,48 @@ the float32 spacing is constant, so:
 All seven traced K2 bases give 1.000047 exactly, which is what rows 0 and 1
 carry on every call.
 
-Two things follow. The K1 box rows carry exactly −1 and +1, but the same
-arithmetic at K1 ≈ 0.94 would give 0.999987, so those two rows are *not* built
-by this difference — something fills them analytically. And a port that
-computes clean derivatives will disagree with the original by 4.7e-5 relative
-on these rows, which feeds straight into the ratio test; matching the original
-means reproducing the difference, not improving on it.
+Two things follow. A port that computes clean derivatives will disagree with
+the original by 4.7e-5 relative on these rows, which feeds straight into the
+ratio test; matching the original means reproducing the difference, not
+improving on it.
+
+And the K1 box rows carry exactly −1 and +1, where the same arithmetic at
+K1 ≈ 0.94 would have given 0.999987 — so those two rows cannot be coming from
+the difference. `casnta_` says as much directly:
+
+```
+*(float *)(param_11 + 0x4c) = _2il0floatpacket_237;   /* row 19, the -1 */
+*(float *)(param_11 + 0x50) = _2il0floatpacket_239;   /* row 20, the +1 */
+```
+
+Those are the same two constants the weight difference uses for its sign, so
+the K1 box is assigned outright while everything around it is differenced.
+Predicting that from float32 spacing and then finding it in the code is about
+as good a confirmation as this kind of work offers.
+
+### Which rows `casnta_` singles out
+
+The three output arrays are the three sensitivity vectors, and which one is
+which is settled by what each division is by:
+
+| argument | divided by | vector |
+| ---- | ---- | ---- |
+| 10 | `local_10`, the clipped `DUW` | d/dW |
+| 11 | `local_14` = `DUK1` | d/dK1 |
+| 12 | `local_84[0]` = `DUK2` | d/dK2 |
+
+Most rows are filled by a loop, but some are written at literal offsets, and
+those are the rows with special handling (0-based, as the traces dump them):
+
+| vector | rows touched by name |
+| ---- | ---- |
+| d/dW | 1, 2, 3, 8, 24 |
+| d/dK1 | 1, 2, 3, 8, 12–20, 24, 25, 26, 28, 33, 35 |
+| d/dK2 | 1, 2, 3, 8, 11, 12–16, 25 |
+
+Row 8 is written with the fill sentinel in all three, so it is switched off
+deliberately rather than left over. Row 11 of d/dK2 is the one handed to
+`chesta_`.
 
 ### Rows that name themselves
 

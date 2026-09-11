@@ -195,9 +195,9 @@ float mokktaApplyResidual(float residualK,
                           int constraintCount);
 
 // One K through balota_'s inner step, as refpta_ composes it at balota_+0x1ad9.
-// refpta_ takes 21 arguments, of which slots 9-12 are dkcota_'s caps grouped by
-// direction and 18-21 the same four grouped by variable; it seeds the
-// accumulator with the clamped residual and lets mokkta_ eat into it.
+// refpta_ takes 15 arguments, of which 4 and 5 are the rate vectors, 9-12 are
+// dkcota_'s four caps and 14-15 the accumulators; it seeds the accumulator with
+// the clamped residual and lets mokkta_ eat into it.
 //
 // baseK is the K the outer step started from, not the last trial. It resets to
 // K1MAX between passes, which is the whole reason the printed K1 run comes out

@@ -2294,6 +2294,24 @@ fixed — it is `block[0x1c]`, read at entry — so it was taken per call from t
 apply loop alone, as the last slot whose margin moves, and then used to
 predict the step, which keeps the check off its own answer.
 
+That the count really varies *within a single run* is worth proving rather
+than inferring from the re-read, because a count taken per call is easy to
+mistake for a fitted parameter. Sweeping every fixed count from 1 to 72
+against TEST_2 produces a straight contradiction:
+
+| | count 44 | count 45 | count 46 |
+| ---- | ---- | ---- | ---- |
+| call 3 | wrong | wrong | right |
+| call 4 | right | wrong | wrong |
+
+Call 3 needs at least 46 and call 4 needs at most 44, in the same run, so no
+single value serves both and the count has to change between them. Call 4 is
+shut at 45 because slot 45 holds a margin of +4.577 against a rate of −169.0,
+whose ratio is positive and therefore clamps the step to nothing.
+
+TEST_4 never exercises this — any count from 47 up reproduces all thirteen of
+its calls, so on that fixture alone a constant would have looked fine.
+
 The one call that first looked like a counter-example is what pins that count.
 On `mokk_T2`'s fourth call, slots 44 and 45 hold *positive* margins against
 negative rates, so they would win the ratio test and shut the step; the

@@ -1340,6 +1340,55 @@ ScapEngine::RunResult ScapEngine::run(const ScapInput &input, const RunOptions &
                      0});
                 const char *dumpGroupsEnv = std::getenv("SCAP_DUMP_GROUPS");
                 if (dumpGroupsEnv != nullptr && *dumpGroupsEnv != '\0') {
+                    // Which block a run answers out of, and whether the runway
+                    // refinement behind it is reachable at all. A group carrying
+                    // no refinement, or one whose network does not take the extra
+                    // input, silently answers with the unrefined block network,
+                    // which only shows up on a runway that is not dry.
+                    const int caseCondition = runwayConditionCode(input.cases.front());
+                    for (const PrecalcGroup &group : precalc.bank.groups) {
+                        const int block = precalcBlock(precalc.bank, group.code, caseCondition);
+                        const PrecalcGroup::Refinement *refinement = group.runwayRefinement();
+                        std::string state = "none";
+                        if (refinement != nullptr) {
+                            const int index = group.firstNetworkIndex
+                                + block * group.networksPerBlock() + refinement->offsetInBlock;
+                            const int end = group.firstNetworkIndex + group.networkCount;
+                            if (index >= end) {
+                                state = "past-block";
+                            } else {
+                                const NeuralNetwork &net =
+                                    precalc.bank.networks.at(static_cast<std::size_t>(index));
+                                const int nin = static_cast<int>(group.inputCodes.size());
+                                state = static_cast<int>(net.inputRanges.size()) == nin + 1
+                                    ? "ready" : "wrong-arity";
+                            }
+                        }
+                        std::string keys;
+                        for (const PrecalcGroup::Refinement &r : group.refinements) {
+                            if (!keys.empty())
+                                keys += ",";
+                            keys += str::number(r.key) + "/" + str::number(r.level)
+                                + "@" + str::number(r.offsetInBlock);
+                        }
+                        std::string conditions;
+                        for (const int c : group.blockConditionCodes) {
+                            if (!conditions.empty())
+                                conditions += ",";
+                            conditions += str::number(c);
+                        }
+                        runResult.diagnostics.push_back(
+                            {Diagnostic::Severity::Info,
+                             "block code=" + str::number(group.code)
+                                 + " blocks=" + str::number(group.blockCount())
+                                 + " perBlock=" + str::number(group.networksPerBlock())
+                                 + " chosen=" + str::number(block)
+                                 + " condition=" + str::number(caseCondition)
+                                 + " refine=" + state
+                                 + " conditions=[" + conditions + "]"
+                                 + " refinements=[" + keys + "]",
+                             precalcPath, 0});
+                    }
                     int gi = 0;
                     for (const PrecalcGroup &group : precalc.bank.groups) {
                         std::vector<std::string> codes;

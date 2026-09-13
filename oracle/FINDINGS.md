@@ -2610,6 +2610,75 @@ ARGS=15 ONLY=refpta_,mokkta_,tocata_ \
 # needs ARGS_MAX >= 15 in scripts/gen_tracer.py
 ```
 
+## Why the reported weights do not move: the gate, and what holds it shut
+
+`scripts/accuracy.py --gate` answers whether the reverse-engineered bank could
+replace the fitted fallback. It cannot, and the reason is not noise.
+
+| fixture | `POPT(14)` | runway | original field | bank field | bank error |
+| --- | --- | --- | ---: | ---: | ---: |
+| DLL TEST_1 | 0 | dry | 84828.9 | 85603.8 | +0.91% |
+| DLL TEST_2 | 1 | wet | 81079.8 | 72742.6 | −10.28% |
+| DLL TEST_3 | 5 | contaminated | 79127.7 | 63166.6 | −20.17% |
+| EXE TEST_4 | 1 | wet | 49739.8 | 51417.0 | +3.37% |
+
+The bank is nearly right on the dry fixture and collapses as the runway gets
+worse, always low, meaning it thinks the required distance is longer than it is.
+`preferNeuralWeight` therefore hands every limit back to the fallback, and on
+TEST_4 that trades a 3.4% answer for the fallback's 32.2%. That single gate is
+why TEST_4's three reported weights have not moved since 31 August.
+
+### It is the accelerate-stop group, and the refinement behind it
+
+Evaluating the distance groups at the weight the *original* filed shows which one
+is wrong. On TEST_2 the take-off run and distance have 667 m and 862 m of slack
+against their declared distances while the accelerate-stop overshoots ASDA by
+528 m; on TEST_3 run and distance sit 125 m short while accelerate-stop
+overshoots by 95 m. Only group 17 is out.
+
+Group 17 is also the only distance group that carries the runway refinement.
+Dumping the per-block metadata (`SCAP_DUMP_GROUPS`, `block code=` lines) gives:
+
+| group | networks per block | refinement keys |
+| --- | ---: | --- |
+| 12, 14 (TOD, TOR) | 11 | 15/2, 27/2, 13/2–13/8, 28/1 — **no key 19** |
+| 17, 18 (ASD) | 22 | 15/2, 17/1, 18/2–18/4, **19/2, 19/4**, 20/2, 22/1, 27/2, 26/6–26/8, 13/2–13/8, 28/1 |
+
+All 35 groups list 13 blocks keyed by condition codes 1..13, and block selection
+works: condition 1 picks block 0, condition 2 block 1, condition 9 block 8.
+
+Key 19, the runway key, has **two levels, 2 and 4**, and `runwayRefinement()`
+returns whichever comes first in file order, so level 2 always runs and level 4
+never does.
+
+### The level is not the rule either
+
+`SCAP_REFINE=0` answers with the bare block network and `SCAP_REFINE_LEVEL`
+picks another level of the runway key, which makes the contribution measurable:
+
+| fixture | level 2 (current) | level 4 | no refinement |
+| --- | ---: | ---: | ---: |
+| DLL TEST_1 (dry) | +0.91% | +0.91% | +0.91% |
+| DLL TEST_2 (wet) | −10.28% | −7.51% | −4.41% |
+| DLL TEST_3 (contaminated) | −20.17% | −15.13% | −9.61% |
+| EXE TEST_4 (wet) | +3.37% | +9.21% | +15.55% |
+
+Dry is untouched, as it must be. On the two DLL non-dry fixtures the refinement
+makes the answer worse and dropping it halves the error. On TEST_4 the opposite
+holds. TEST_4 and TEST_2 are both `POPT(14) = 1`, the same condition code, the
+same block and the same level, so no static choice of level explains both, and
+tuning one to fit would be fitting rather than decoding. TEST_4 also carries an
+independent error already recorded here — its 1463 ft elevation and 960 hPa QNH
+are the documented `TEST_4/TEST_5` QNH regression — so its apparent preference
+for level 2 may be two errors cancelling and is not clean evidence.
+
+What this narrows the open question to: the refinement step itself is not
+verified against the original. The traced claim is only that a second `exe1ne_`
+runs on every runway but the dry one. Which of key 19's two levels runs, which
+network index it is, and what the extra input carries are all still inferred.
+That is the next thing to settle from a trace, and it is what stands between the
+bank and the gate opening.
+
 ## K1 is V1/VR, K2 is V2/Vs, and the march is visible in one trace
 
 Tracing `perfne_` over a whole `DLL test/TEST_1` run and reading its third and

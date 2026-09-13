@@ -309,6 +309,23 @@ double PrecalcBank::evaluateGroup(int groupCode,
         ? 1
         : group->blockConditionCodes.at(static_cast<std::size_t>(chosenBlock));
     const PrecalcGroup::Refinement *refinement = group->runwayRefinement();
+    // Diagnostic switches for attributing error to the refinement step, which
+    // only ever runs on a runway that is not dry. SCAP_REFINE=0 answers with the
+    // bare block network; SCAP_REFINE_LEVEL picks a different level of the
+    // runway key, whose entries runwayRefinement() otherwise takes in file order.
+    const char *refineEnv = std::getenv("SCAP_REFINE");
+    if (refineEnv != nullptr && *refineEnv == '0')
+        refinement = nullptr;
+    const char *levelEnv = std::getenv("SCAP_REFINE_LEVEL");
+    if (refinement != nullptr && levelEnv != nullptr && *levelEnv != '\0') {
+        const int wanted = std::atoi(levelEnv);
+        for (const PrecalcGroup::Refinement &r : group->refinements) {
+            if (r.key == refinement->key && r.level == wanted) {
+                refinement = &r;
+                break;
+            }
+        }
+    }
     if (refinement != nullptr && conditionCode != 1) {
         const int index = begin + refinement->offsetInBlock;
         if (index < end) {

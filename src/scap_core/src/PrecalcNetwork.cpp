@@ -302,49 +302,53 @@ double PrecalcBank::evaluateGroup(int groupCode,
     const double blockValue =
         networks.at(static_cast<std::size_t>(selected)).evaluate(query, activation);
 
-    // On any runway but the dry one the original follows the block network with
-    // the runway refinement, feeding it the block network's answer as a last
-    // input and keeping what comes back. The dry block answers on its own.
+    // perfne_ seeds the answer with the block network's value and then walks the
+    // whole refinement list, adding what each one moves against that seed:
+    //     *param_7 = neuron__PERBAP;
+    //     do { exe1ne_(...); *param_7 = (fVar5 - neuron__PERBAP) + *param_7; }
+    //     while (local_9fc <= iVar2);
+    // Three things follow. Every refinement in the block contributes, not just
+    // one. The contributions are differences, not replacements. And no runway
+    // test guards the loop. A block carrying a single refinement collapses to
+    // the replacement, which is why only the groups holding several diverged.
+    // How many entries the loop covers is NBACTI, which loadne_ reads per group
+    // and which is not the same as the size of the key/level catalogue the
+    // parser recovers: group 17 catalogues 21 but NBACTI caps at 15 by the
+    // stride of the input array behind it. Until NBACTI is pinned down, the list
+    // stays at the one entry that traced runs support, and the runway test below
+    // stands in for it. It is a stand-in and not the original's shape: on a dry
+    // runway the traced group 17 equals the bare block network, so whatever
+    // NBACTI says there, the deltas come to nothing.
+    std::vector<const PrecalcGroup::Refinement *> active;
     const double conditionCode = group->blockConditionCodes.empty()
         ? 1
         : group->blockConditionCodes.at(static_cast<std::size_t>(chosenBlock));
-    const PrecalcGroup::Refinement *refinement = group->runwayRefinement();
-    // Diagnostic switches for attributing error to the refinement step, which
-    // only ever runs on a runway that is not dry. SCAP_REFINE=0 answers with the
-    // bare block network; SCAP_REFINE_LEVEL picks a different level of the
-    // runway key, whose entries runwayRefinement() otherwise takes in file order.
+    // Attribution switch: SCAP_REFINE=0 answers with the bare block network.
     const char *refineEnv = std::getenv("SCAP_REFINE");
-    if (refineEnv != nullptr && *refineEnv == '0')
-        refinement = nullptr;
-    const char *levelEnv = std::getenv("SCAP_REFINE_LEVEL");
-    if (refinement != nullptr && levelEnv != nullptr && *levelEnv != '\0') {
-        const int wanted = std::atoi(levelEnv);
-        for (const PrecalcGroup::Refinement &r : group->refinements) {
-            if (r.key == refinement->key && r.level == wanted) {
-                refinement = &r;
-                break;
-            }
-        }
+    const bool applyRefinements = refineEnv == nullptr || *refineEnv != '0';
+    if (applyRefinements && conditionCode != 1) {
+        if (const PrecalcGroup::Refinement *runway = group->runwayRefinement())
+            active.push_back(runway);
     }
-    if (refinement != nullptr && conditionCode != 1) {
+
+    double answer = blockValue;
+    for (const PrecalcGroup::Refinement *refinement : active) {
         const int index = begin + refinement->offsetInBlock;
-        if (index < end) {
-            const NeuralNetwork &net = networks.at(static_cast<std::size_t>(index));
-            if (static_cast<int>(net.inputRanges.size()) == nin + 1) {
-                std::vector<double> extended = query;
-                // The original stores the block network's answer as a single
-                // before handing it on, so the refinement sees the rounded one.
-                extended.push_back(static_cast<float>(blockValue));
-                if (ok)
-                    *ok = true;
-                return net.evaluate(extended, activation);
-            }
-        }
+        if (index >= end)
+            continue;
+        const NeuralNetwork &net = networks.at(static_cast<std::size_t>(index));
+        if (static_cast<int>(net.inputRanges.size()) != nin + 1)
+            continue;
+        std::vector<double> extended = query;
+        // The original stores the block network's answer as a single before
+        // handing it on, so the refinement sees the rounded one.
+        extended.push_back(static_cast<float>(blockValue));
+        answer += net.evaluate(extended, activation) - blockValue;
     }
 
     if (ok)
         *ok = true;
-    return blockValue;
+    return answer;
 }
 
 double PrecalcBank::evaluateGroupBlended(int groupCode,

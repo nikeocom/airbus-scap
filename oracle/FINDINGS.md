@@ -3108,3 +3108,82 @@ weight march. The sources were not published with it.
 - What the arrays at 0x15e0 and 0x1900 in the report record hold. They are the
   two with no exported getter, and `caclsa_` writes several fields into 0x1900
   right beside the limitation codes.
+
+## What perfne_ actually does with the refinement networks
+
+Read straight out of `oracle/ghidra/all/perfne_.c`, no tracing needed. The
+tables it indexes resolve through `.symtab`, which the Linux build still
+carries in full: 45059 local symbols against 4661 dynamic ones. Its four
+`.debug_*` sections are a 190-byte stub and carry nothing, so the local symbol
+table is the whole asset. Fortran 1-based indexing shows up in Ghidra as a base
+four bytes below the symbol, which is why `&DAT_00db8a5c + i*4` is
+`neuron_$NBACTI(i)`:
+
+| Ghidra base | symbol | meaning |
+| --- | --- | --- |
+| `&DAT_00db8a5c` | `neuron_$NBACTI - 4` | how many refinements a group runs |
+| `&DAT_00eaedc0` | inside `neuron_$MAXMAI` | the refinement network ids, `+ group*0x40` |
+| `&DAT_00e0505c` | `neuron_$ASSPER - 4` | quantity code to group index |
+| `&DAT_00dc5b3c` | `neuron_$NBVMAI - 4` | input count of a group |
+| `&DAT_00dc6b3c` | `neuron_$TYPOUT - 4` | output type |
+| `&DAT_00dc6c5c` | `neuron_$TRAFUN - 4` | transfer function |
+| `&DAT_00dc6d78` | `neuron_$PENMOD - 4` | penalty mode |
+
+The shape of the refinement step, at `perfne_.c:198-303`:
+
+    iVar2 = NBACTI(group);
+    *param_7 = neuron__PERBAP;              // seed with the block network
+    if (0 < iVar2) { do {
+        ...
+        exe1ne_(...);                       // run refinement local_9fc
+        *param_7 = (fVar5 - neuron__PERBAP) + *param_7;   // add its delta
+    } while (local_9fc <= iVar2); }
+
+So the answer is the block network plus the sum of each refinement's difference
+against it, every refinement in the list contributes, and **no runway test
+guards the loop**. With one refinement the sum collapses to a replacement,
+which is why our single-refinement code was indistinguishable until now.
+
+What we had wrong is the refinement's input vector. Lines 222-268 walk the
+parent's variable-code list, so the refinement takes the same arity and order
+as its parent, but it writes only five codes:
+
+    if      (code == 7)  slot = *param_2;   // weight
+    else if (code == 8)  slot = *param_3;   // V1/VR
+    else if (code == 9)  slot = *param_4;   // V2/Vs
+    else if (code == 11) slot = *param_5;   // obstacle
+    else if (code == 12) slot = *param_5;   // obstacle
+
+Every other slot is left alone, and it is left holding what `loadne_` read into
+that same buffer out of the `.pre` file: `loadne_.c:2180` fills
+`group*0x2d0 + index*0x30 + 0xdb9980`, which is the array `perfne_` writes at
+`neuron__NETINI + group*0x2d0 + local_9fc*0x30 + 0x519a0`. A refinement
+therefore sees **stored constants for temperature, altitude, wind, slope and
+configuration**, with only weight, the two speed ratios and the obstacle taken
+live, and the normalisation uses the refinement's own ranges (`iVar13*0x30`),
+not the parent's. The base value goes in one slot past the parent's inputs
+(`(nin*2+2)*2` bytes = element `nin+1`), normalised through `SUPMES`.
+
+Our `evaluateGroup` was handing refinements the entire live query, weather
+included. That is why their deltas were wrong, and why the wet and contaminated
+runways drifted worst: those are the blocks whose stored constants differ most
+from the live case.
+
+Evidence that the count is not the whole story: dropping the runway test and
+summing all 21 catalogued refinements of group 17 breaks the dry TEST_1 check
+against the traced `2961.191`, which the bare block network matches to better
+than a tenth of a percent. In the original the dry deltas must come to nothing;
+with live weather in the inputs, ours do not. The code is back to the one
+refinement traced runs support, with the runway test flagged in place as the
+stand-in it is.
+
+`NBACTI` is a two-dimensional array, `NBACTI(axis, group)` at
+`0xdb8b40 + group*0x3c + axis*4`, read per axis by `loadne_` and summed over
+axes into `0xdc5a1c + group*4`. For group 17 that sum is 21, which is exactly
+`networksPerBlock() - 1` and matches the key/level catalogue the parser already
+recovers. So the catalogue length is right and the inputs are what is wrong.
+
+Open: our parser keeps `rawAxisRecords` as integer records and never captures
+the per-refinement stored input vectors, so there is nothing to override yet.
+Porting this means reading those float records into each `Refinement` and
+building its query from them.

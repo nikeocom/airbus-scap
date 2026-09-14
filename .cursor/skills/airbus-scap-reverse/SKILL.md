@@ -44,6 +44,8 @@ traceable to disassembly or a traced run.
 | Trace query | `scripts/trace.py` | Parse logs, resolve callers |
 | Port target | `src/scap_core/` | C++ engine + tests in `tests/` |
 | Golden inputs | `DLL test/*.IN`, `*.OUT` | Fixture comparison only |
+| Accuracy score | `scripts/accuracy.py` | Headline vs `oracle/accuracy.json` |
+| Accuracy chart | `oracle/accuracy.svg` | History plotted into `README.md` |
 
 ## Workflow
 
@@ -58,6 +60,7 @@ RE task:
 - [ ] Reproduce rule offline (Python) against trace
 - [ ] Port to src/scap_core with replay test
 - [ ] Record verified fact in oracle/FINDINGS.md
+- [ ] If the port can change a reported field: `python3 scripts/accuracy.py --record "why"`
 ```
 
 ### 1. Find the routine
@@ -125,6 +128,23 @@ source /path/to/emsdk/emsdk_env.sh
 emcmake cmake -S . -B build-wasm
 cmake --build build-wasm --target scap_app
 ```
+
+After **every engine-facing port** (anything in `src/scap_core` that can move a
+reported `.OUT` field), rebuild the CLI and record accuracy so the README
+chart stays current:
+
+```bash
+cmake --build build --target scap_cli
+python3 scripts/accuracy.py --record "one-line why"
+```
+
+That appends `oracle/accuracy_history.json`, redraws `oracle/accuracy.svg`, and
+refreshes the chart block in `README.md`. Include those three files in the
+**port** commit. Skip `--record` on findings-only commits. Do not `--save`
+unless this score should become the diff baseline.
+
+`--record` is required even when the headline did not move: a flat segment is
+how the README shows that a port was real but not yet on the report path.
 
 ## Known architecture (starting points)
 

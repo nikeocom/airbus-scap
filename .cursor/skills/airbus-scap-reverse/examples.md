@@ -86,6 +86,17 @@ if dW > 1e9:
     dW = 1e10
 ```
 
+## Accuracy after an iteration
+
+```bash
+cmake --build build --target scap_cli
+python3 scripts/accuracy.py --record "port incota_ PRECHK pad"
+# history + SVG + README chart; skip on findings-only commits
+
+python3 scripts/accuracy.py --chart   # redraw from history, no engine run
+python3 scripts/accuracy.py --save    # promote this score as the diff baseline
+```
+
 ## Native + WASM build
 
 ```bash

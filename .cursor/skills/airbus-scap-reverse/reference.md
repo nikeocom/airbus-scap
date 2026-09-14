@@ -82,6 +82,9 @@ Port: `LimitationSelector`, test `ranksLimitationsTheWayMolitaDoes`.
 3. Replay test in `tests/ScapCoreTests.cpp` with trace-captured arrays.
 4. Wire into `ScapEngine.cpp` only when the upstream stage exists.
 5. Document mechanism + re-check command in `oracle/FINDINGS.md`.
+6. If the port can change a reported field: `python3 scripts/accuracy.py --record "why"`
+   and include `oracle/accuracy_history.json`, `oracle/accuracy.svg`, and the
+   README chart block in the port commit.
 
 ## Open work (priority)
 

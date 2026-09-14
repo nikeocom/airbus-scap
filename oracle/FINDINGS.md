@@ -3154,20 +3154,57 @@ as its parent, but it writes only five codes:
     else if (code == 11) slot = *param_5;   // obstacle
     else if (code == 12) slot = *param_5;   // obstacle
 
-Every other slot is left alone, and it is left holding what `loadne_` read into
-that same buffer out of the `.pre` file: `loadne_.c:2180` fills
-`group*0x2d0 + index*0x30 + 0xdb9980`, which is the array `perfne_` writes at
-`neuron__NETINI + group*0x2d0 + local_9fc*0x30 + 0x519a0`. A refinement
-therefore sees **stored constants for temperature, altitude, wind, slope and
-configuration**, with only weight, the two speed ratios and the obstacle taken
-live, and the normalisation uses the refinement's own ranges (`iVar13*0x30`),
-not the parent's. The base value goes in one slot past the parent's inputs
-(`(nin*2+2)*2` bytes = element `nin+1`), normalised through `SUPMES`.
+Every other slot is left alone. The base value goes in one slot past the
+parent's inputs (`(nin*2+2)*2` bytes = element `nin+1`), normalised through
+`SUPMES`.
 
-Our `evaluateGroup` was handing refinements the entire live query, weather
-included. That is why their deltas were wrong, and why the wet and contaminated
-runways drifted worst: those are the blocks whose stored constants differ most
-from the live case.
+**Correction, same session.** The paragraph that stood here said those
+untouched slots hold constants `loadne_` read out of the `.pre` file, and that
+porting this needed the parser to capture them. That was two different arrays
+conflated, and it is wrong in the way that matters: it aimed the next task at
+the parser, where there is nothing to find.
+
+The two arrays are distinct. `loadne_.c:2180` fills
+`0xdb9980 + group*0x2d0 + axis*0x30`, which is `neuron_$NUVINF+0xe00`, and it
+holds the **level values of each key**, read as the third member of the
+`key, level-count, levels` triple the group header lists. The buffer `perfne_`
+hands to `exe1ne_` is `neuron_$NETINI+0x519a0`, which resolves to `0xf018a0` and
+is the literal in the `exe1ne_` call at `perfne_.c:278`. `0xdb9980` is not
+`0xf018a0`.
+
+What seeds the untouched slots is `dynine_.c:565-602`, at initialisation:
+
+    fVar1 = INPREA[ NBVMAI(variable) ];        // the case value for that code
+    ...
+    NETINI[group*0x2d0 + refinement*0x30 + 0x519cc] =
+        (fVar1 - SUPMES[refinementNetId*0x30 + 0x6c]) * (NOINMA - NOINMI)
+        / (MINMAI[...] - SUPMES[...]) + NOINMI;
+
+So every slot of every refinement's input buffer is seeded with that variable's
+value out of `neuron_$INPREA`, normalised through **the refinement network's own
+ranges** rather than its parent's, and `perfne_` then overwrites only codes 7,
+8, 9, 11 and 12 per query during the march.
+
+`INPREA` is case data, not file data. It spans Ghidra `0x00e054e0..0x00e055a4`,
+49 floats, addressed as `&DAT_00e054dc + code*4` under the usual Fortran bias.
+Nothing in `loadne_` writes anywhere in that span — the only routine that does
+is `dynine_`. So there is no stored-constant record in the `.pre` file, and the
+parser has nothing to capture for this.
+
+That means handing refinements the live query, as `evaluateGroup` does, is much
+closer to the original than the withdrawn paragraph claimed. Two real
+divergences survive, and they are where the next work belongs:
+
+- `dynine_` does not put raw case values into `INPREA` everywhere. It
+  substitutes: `2.0` when `local_90 == 2 && local_38 == 1`, and special cases
+  for perf indices `0x3a`, `0x3b`, `0xc`, `0xe` and `0x3d`
+  (`dynine_.c:246-280`, `526-567`). Which codes get substituted and with what
+  is unread.
+- The count `perfne_` loops over is `NBACTI(group)` at the **start** of the
+  `neuron_$NBACTI` symbol, whereas `loadne_` fills the per-axis counts at
+  `NBACTI+0xe0` and sums them into `neuron_$NCOINF`. Those are different
+  sub-arrays, so the catalogue length of 21 for group 17 is not necessarily what
+  the loop runs, which fits the dry TEST_1 breakage below.
 
 Evidence that the count is not the whole story: dropping the runway test and
 summing all 21 catalogued refinements of group 17 breaks the dry TEST_1 check
@@ -3177,13 +3214,13 @@ with live weather in the inputs, ours do not. The code is back to the one
 refinement traced runs support, with the runway test flagged in place as the
 stand-in it is.
 
-`NBACTI` is a two-dimensional array, `NBACTI(axis, group)` at
-`0xdb8b40 + group*0x3c + axis*4`, read per axis by `loadne_` and summed over
-axes into `0xdc5a1c + group*4`. For group 17 that sum is 21, which is exactly
-`networksPerBlock() - 1` and matches the key/level catalogue the parser already
-recovers. So the catalogue length is right and the inputs are what is wrong.
+`loadne_` reads the key section per group in this order, which is exactly the
+shape the parser already recovers: one int for the key count, then per axis the
+key id, the level count `NBACTI(axis, group)` at `NBACTI+0xe0`, and a record of
+that many level values into `NUVINF+0xe00`. Summed over axes it files the total
+in `neuron_$NCOINF`. For group 17 that sum is 21, matching
+`networksPerBlock() - 1`.
 
-Open: our parser keeps `rawAxisRecords` as integer records and never captures
-the per-refinement stored input vectors, so there is nothing to override yet.
-Porting this means reading those float records into each `Refinement` and
-building its query from them.
+Open, in the order it should be taken: what `dynine_` substitutes into `INPREA`
+per variable code, and what `NBACTI(group)` holds as distinct from the per-axis
+counts. Neither is a parser question.

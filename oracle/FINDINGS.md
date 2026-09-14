@@ -2610,6 +2610,79 @@ ARGS=15 ONLY=refpta_,mokkta_,tocata_ \
 # needs ARGS_MAX >= 15 in scripts/gen_tracer.py
 ```
 
+## The field-length weight is a solve over weight and V1 together
+
+Tracing `perfne_` on `DLL test/TEST_2` with a leave hook on its seventh argument
+(`--returns perfne_`, `ARRAYS=perfne_:6:1`) gives the original's own answer per
+quantity code for a known query. Two of the weights it visits settle it:
+
+| weight | K1 (V1/VR) | ASD (code 17) | margin against ASDA 3220 |
+| ---: | ---: | ---: | ---: |
+| 74012.47 | 0.984448 | 3185.76 | +34.24 |
+| 81079.80 | 0.912540 | 3185.64 | +34.36 |
+
+The accelerate-stop distance is the same at both, seven tonnes apart, because the
+V1 differs. So the field-length limited weight is **not** the weight at which a
+required distance reaches its declared distance at a fixed V1. It is the heaviest
+weight for which *some* V1 keeps every distance inside its declared one, and
+81079.8 — the weight the report files — is a point the run actually evaluates.
+
+The feasible V1 interval is bounded from below by the continued cases, which
+shorten as V1 rises, and from above by the accelerate-stop, which lengthens. It
+therefore closes as weight grows, and the limiting weight is where it collapses
+to a single point. Every fixture here prints that collapse:
+
+| fixture | reported V1/VR min | reported V1/VR max | our field error |
+| --- | ---: | ---: | ---: |
+| DLL TEST_1 | 1.0000000 | 1.0000000 | +0.91% |
+| DLL TEST_2 | 0.98444802 | 0.98444802 | −10.28% |
+| DLL TEST_3 | 0.85977739 | 0.85977739 | −20.17% |
+| EXE TEST_4 | 0.96894759 | 0.96894759 | +3.37% |
+
+Minimum equals maximum on all four, which is what a collapsed window looks like.
+`EXE test/TEST_1`, whose window is open at 0.89567 to 1.0, is the fixture whose
+weight is capped below its field limit, so its window never closes.
+
+That explains the error pattern exactly. The engine solves one dimension with K1
+pinned to `POPT(4)`, the ratio ceiling, which is the V1 at which the
+accelerate-stop is longest and therefore the weight that fits is lightest. On
+TEST_1 the collapse happens at 1.0, so the pinned solve is accidentally the right
+one and lands within 1%. The further the collapse sits from the ceiling the worse
+the pinned solve gets, and TEST_3 collapsing at 0.8598 is the worst fixture at
+−20%.
+
+Two further cross-checks fall out of the same trace. The converged K1 of
+0.984448 is `MINIMUM V1/VR` to every printed digit, and the converged K2 of
+1.143245 is `V2/VS RATIO` to every printed digit. The march's own converged ratios
+are the reported ones.
+
+### Withdrawn: the runway refinement was not the fault
+
+The section below concluded from an A/B of the refinement level that dropping the
+refinement halves the field error on the non-dry fixtures. That measurement was
+taken against a false target. It assumed the binding distance equals the declared
+distance at the weight the report files, and the trace above shows the
+accelerate-stop binds at 74012 rather than at the filed 81080, so the comparison
+had nothing to do with the refinement.
+
+Measured against the traced answer at the real converged query — W 74012.47,
+K1 0.984448, K2 1.143245 — the current behaviour is right:
+
+| group | original | level 2 (current) | level 4 | no refinement |
+| --- | ---: | ---: | ---: | ---: |
+| 17 ASD | 3185.75 | **3212.39, +0.84%** | 3004.09, −5.70% | 2834.25, −11.03% |
+| 18 all-engine ASD | 2995.37 | **3030.13, +1.16%** | 3038.95, +1.46% | 2856.33, −4.64% |
+| 12 TOD | 1990.44 | 2054.52, +3.22% | — | — |
+| 14 TOR | 1981.29 | 2044.11, +3.17% | — | — |
+| 11 all-engine TOD | 2061.98 | 2111.54, +2.40% | — | — |
+| 13 all-engine TOR | 1915.29 | 1963.84, +2.53% | — | — |
+
+Key 19 level 2 is the level the original runs, and removing the refinement costs
+11% on the very group it applies to. What the table does show is a residual bias
+of 2.4% to 3.2% on the four groups that carry no runway refinement, against
+0.84% on the one that does — worth its own look, but far smaller than the
+dimensional error above.
+
 ## Why the reported weights do not move: the gate, and what holds it shut
 
 `scripts/accuracy.py --gate` answers whether the reverse-engineered bank could
